@@ -265,6 +265,23 @@ def _izvuci_rezultat_iz_linije(ostatak: str) -> Optional[Tuple[float, str]]:
     return None
 
 
+def _normalizuj_liniju_za_naziv(lin: str) -> str:
+    """Normalizuje dijakritike i višak razmaka radi lakšeg OCR uparivanja."""
+    s = lin.lower()
+    repl = {
+        "č": "c", "ć": "c", "ž": "z", "š": "s", "đ": "dj",
+        "0": "o",
+    }
+    for k, v in repl.items():
+        if k == "0":
+            # '0' menjamo u 'o' samo unutar slova
+            import re as _re
+            s = _re.sub(r"(?<=[a-z])0(?=[a-z])", "o", s)
+        else:
+            s = s.replace(k, v)
+    return s
+
+
 def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
     """
     Parsira parove naziv-vrednost iz teksta sa praćenjem aktivne sekcije
@@ -302,7 +319,6 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
             ("Glukoza", "Glukoza"),
             ("Urea", "Urea"),
             ("Kreatinin", "Kreatinin"),
-            ("Mokraćna kiselina", "Mokracna kiselina"),
             ("Mokracna kiselina", "Mokracna kiselina"),
             ("Bilirubin ukupni", "Bilirubin ukupni"),
             ("Ukupni proteini", "Ukupni proteini"),
@@ -310,7 +326,6 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
             ("Natrijum", "Natrijum"),
             ("Kalijum", "Kalijum"),
             ("Hloridi", "Hloridi"),
-            ("Gvožđe", "Gvozdje"),
             ("Gvozdje", "Gvozdje"),
             ("AST", "AST"),
             ("ALT", "ALT"),
@@ -318,7 +333,6 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
             ("CRP", "CRP"),
         ],
         "Hemijski pregled urina": [
-            ("Specifična težina", "Specificna tezina urina"),
             ("Specificna tezina", "Specificna tezina urina"),
             ("Urobilinogen", "Urobilinogen"),
             ("Askorbinska kiselina", "Askorbinska kiselina u urinu"),
@@ -327,7 +341,6 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
             ("pH", "Urin pH"),
         ],
         "Sediment urina": [
-            ("Skvamozne ep. ćelije", "Skvamozne ep. celije"),
             ("Skvamozne ep. celije", "Skvamozne ep. celije"),
             ("Kristali Ca oksalata", "Kristali Ca oksalata"),
             ("Eritrociti", "Sediment Eritrociti"),
@@ -337,69 +350,80 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
         ],
     }
 
-    # Svi poznati nazivi parametara (da znamo da sledeći red pripada drugom parametru)
     svi_nazivi_lower = {
-        alias.lower()
+        _normalizuj_liniju_za_naziv(alias)
         for lista in sekcijski_kandidati.values()
         for alias, _ in lista
-    } | {"ketoni", "aceton", "nitriti", "leukocitna esteraza"}
+    } | {"ketoni", "aceton", "nitriti", "leukocitna esteraza", "glukoza", "hemoglobin"}
 
     linije = [l.strip() for l in tekst.splitlines() if l.strip()]
     for i, lin in enumerate(linije):
         lin_low = lin.lower()
+        lin_norm = _normalizuj_liniju_za_naziv(lin)
 
         # Ignorišemo zaglavlja i potpisne linije izveštaja (npr. "Mr ph Todorović Sandra", "Pr. datum: 25.09.2026")
-        if any(skip in lin_low for skip in [
-            "mr ph", "biohemičar", "biohemicar", "pr. datum", "vreme verifikacije",
-            "lični broj", "licni broj", "lbo:", "dnevni br", "ext. id", "odeljenje:",
-            "uputna dijagnoza", "lekar:", "izveštaj laboratorijskih", "izvestaj laboratorijskih"
+        if any(skip in lin_norm for skip in [
+            "mr ph", "biohemicar", "pr. datum", "vreme verifikacije",
+            "licni broj", "lbo:", "dnevni br", "ext. id", "odeljenje:",
+            "uputna dijagnoza", "lekar:", "izvestaj laboratorijskih"
         ]):
             continue
 
-        # Detekcija promene sekcije na LIS izveštaju
-        if "sediment urina" in lin_low:
+        # Detekcija promene sekcije na LIS izveštaju (tolerantno na sitne OCR greške)
+        if "sediment" in lin_norm:
             aktivna_sekcija = "Sediment urina"
             continue
-        if "hemijski pregled urina" in lin_low:
+        if "hemijski" in lin_norm or ("urin" in lin_norm and "pregled" in lin_norm):
             aktivna_sekcija = "Hemijski pregled urina"
             continue
-        if "biohemija" in lin_low:
+        if "biohem" in lin_norm:
             aktivna_sekcija = "Biohemija"
             continue
-        if "hematologija" in lin_low:
+        if "hematolog" in lin_norm:
             aktivna_sekcija = "Hematologija"
             continue
 
-        # Pretražujemo isključivo parametre iz aktivne sekcije + jedinstvene parametre iz Hematologije/Biohemije
-        # (nikada kvalitativne urinarne parametre u drugim sekcijama i nikada pH van Hemijskog pregleda urina!)
+        # Ako linija ima referentni opseg pH urina (4.7 - 7.8), odmah znamo da je u pitanju Hemijski pregled urina
+        if re.search(r"4[.,]7\s*[-–]\s*7[.,]8", lin_norm) and aktivna_sekcija != "Hemijski pregled urina":
+            aktivna_sekcija = "Hemijski pregled urina"
+
         kandidati = list(sekcijski_kandidati.get(aktivna_sekcija, []))
         if aktivna_sekcija in ("Hematologija", "Biohemija"):
             druga = "Biohemija" if aktivna_sekcija == "Hematologija" else "Hematologija"
             kandidati.extend(sekcijski_kandidati[druga])
 
         for alias, kanon in kandidati:
-            a_low = alias.lower()
-            if re.search(rf"(?<![a-zčćžšđ0-9]){re.escape(a_low)}(?![a-zčćžšđ0-9])", lin_low):
-                idx = lin_low.find(a_low)
+            a_norm = _normalizuj_liniju_za_naziv(alias)
+            if kanon == "Urin pH":
+                # pH može biti zapisano kao "ph", "p.h" ili "p h"
+                m_ph = re.search(r"(?<![a-z])p\.?\s*h(?![a-z])", lin_norm)
+                if not m_ph:
+                    continue
+                ostatak = lin[m_ph.end():]
+            else:
+                if not re.search(rf"(?<![a-z0-9]){re.escape(a_norm)}(?![a-z0-9])", lin_norm):
+                    continue
+                idx = lin_norm.find(a_norm)
                 ostatak = lin[idx + len(alias):]
-                pronadjen = _izvuci_rezultat_iz_linije(ostatak)
 
-                # Sledeći red koristimo SAMO ako u ovom redu nema "Neg/Negativan" i sledeći red nije novi parametar
-                if (
-                    pronadjen is None
-                    and not re.search(r"\b(neg|negativan|pozitivan|poz|\+-)\b", ostatak, flags=re.IGNORECASE)
-                    and i + 1 < len(linije)
-                ):
-                    next_low = linije[i + 1].lower()
-                    if not any(n in next_low for n in svi_nazivi_lower):
-                        pronadjen = _izvuci_rezultat_iz_linije(linije[i + 1])
+            pronadjen = _izvuci_rezultat_iz_linije(ostatak)
 
-                if pronadjen is not None:
-                    raw_val, tok = pronadjen
-                    korigovana_val = round(_koriguj_izgubljenu_decimalnu_tacku(kanon, raw_val, tok), 2)
-                    if _je_fizioloski_validno(kanon, korigovana_val):
-                        rezultati[kanon] = korigovana_val
-                break
+            # Sledeći red koristimo SAMO ako u ovom redu nema "Neg/Negativan" i sledeći red nije novi parametar
+            if (
+                pronadjen is None
+                and not re.search(r"\b(neg|negativan|pozitivan|poz|\+-)\b", ostatak, flags=re.IGNORECASE)
+                and i + 1 < len(linije)
+            ):
+                next_norm = _normalizuj_liniju_za_naziv(linije[i + 1])
+                if not any(n in next_norm for n in svi_nazivi_lower):
+                    pronadjen = _izvuci_rezultat_iz_linije(linije[i + 1])
+
+            if pronadjen is not None:
+                raw_val, tok = pronadjen
+                korigovana_val = round(_koriguj_izgubljenu_decimalnu_tacku(kanon, raw_val, tok), 2)
+                if _je_fizioloski_validno(kanon, korigovana_val):
+                    rezultati[kanon] = korigovana_val
+            break
 
     return rezultati
 
