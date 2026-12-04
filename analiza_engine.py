@@ -1,8 +1,9 @@
 import os
 import re
 import io
+import math
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, List, Tuple, Any, Optional
 
 from PIL import Image, ImageOps, ImageEnhance
@@ -25,43 +26,72 @@ from prirodni_proizvodi import prirodni_proizvodi
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "natural_remedies.db")
 
-# Katalog vaših ključnih proizvoda sa smbk.rs radi ciljane preporuke i promocije
+# ---------------------------------------------------------
+# 1. KATALOG PROIZVODA BAŠTA PRIRODE / SMBK SA DIREKTNIM LINKOVIMA
+# ---------------------------------------------------------
 SMBK_KATALOG = [
     {
-        "naziv": "Brezin sok (prirodni sok breze)",
-        "kljucne_rec": ["brez", "bubre", "urin", "mokrać", "detoks", "zglob", "reuma", "tečnost", "otok"],
+        "id": "brezin-sok",
+        "naziv": "Brezin sok (100% prirodni sok breze, 5L)",
+        "cena": "4.500 RSD",
+        "kljucne_rec": ["brez", "bubre", "urin", "mokrać", "mokrac", "detoks", "zglob", "reuma", "tečnost", "otok", "egfr", "kreatinin", "urea"],
         "indikacija": "Prirodna podrška detoksikaciji organizma, funkciji bubrega i urinarnog trakta, izbacivanju viška tečnosti i opštoj vitalnosti.",
-        "upotreba": "Pije se svež/ohlađen u manjim dnevnim dozama prema preporuci na pakovanju, u okviru kurativnog režima.",
-        "link": "https://www.smbk.rs",
+        "upotreba": "Pije se svež ili blago rashlađen (2–3 dl dnevno u kurativnom ciklusu od 20 dana).",
+        "link": "https://www.smbk.rs/prodavnica/",
         "oznaka": "Bašta prirode • smbk.rs"
     },
     {
-        "naziv": "Tinktura sikavice (Silybum marianum)",
-        "kljucne_rec": ["ast", "alt", "ggt", "bilirubin", "jetr", "holesterol", "ldl", "triglicerid", "masnoć"],
-        "indikacija": "Ciljana biljna podrška za regeneraciju i zaštitu ćelija jetre, žučnih puteva i regulaciju lipidnog profila.",
-        "upotreba": "Uzima se razblažena u malo vode ili čaja pre obroka, uz ishranu rasterećenu masnoća i alkohola.",
-        "link": "https://www.smbk.rs",
+        "id": "tinktura-sikavice",
+        "naziv": "Tinktura semena sikavice (100 ml)",
+        "cena": "2.000 RSD",
+        "kljucne_rec": ["ast", "alt", "ggt", "bilirubin", "jetr", "holesterol", "ldl", "triglicerid", "masnoć", "de ritis", "lipid"],
+        "indikacija": "Ciljana biljna podrška za regeneraciju i zaštitu ćelija jetre, žučnih puteva i regulaciju masnoća u krvi.",
+        "upotreba": "20–30 kapi razblaženo u malo vode ili čaja 2–3 puta dnevno pre obroka.",
+        "link": "https://www.smbk.rs/prodavnica/",
         "oznaka": "Bašta prirode • smbk.rs"
     },
     {
-        "naziv": "Tinktura veselke (Phallus impudicus)",
-        "kljucne_rec": ["imunit", "crp", "leukocit", "sedimentacij", "upal", "vitalnost", "oporavak", "zglob"],
-        "indikacija": "Prirodni biljno-gljivni preparat za jačanje otpornosti organizma, smirivanje zapaljenskih procesa i oporavak.",
-        "upotreba": "Koristi se u kapi-režimu prema uputstvu uz redovan unos tečnosti i uravnoteženu ishranu.",
-        "link": "https://www.smbk.rs",
+        "id": "tinktura-veselke",
+        "naziv": "Tinktura gljive Veselka (Phallus impudicus)",
+        "cena": "4.800 RSD",
+        "kljucne_rec": ["imunit", "crp", "leukocit", "sedimentacij", "upal", "vitalnost", "oporavak", "zglob", "kardio"],
+        "indikacija": "Prirodni preparat za snažno jačanje imuniteta, smirivanje zapaljenskih procesa, podršku krvnim sudovima i oporavak.",
+        "upotreba": "Koristi se po 1 kafena kašičica 1–2 puta dnevno pre jela uz redovan unos vode.",
+        "link": "https://www.smbk.rs/prodavnica/",
         "oznaka": "Bašta prirode • smbk.rs"
     },
     {
-        "naziv": "SMBK prirodni preparati i kućna/poljoprivredna rešenja",
+        "id": "smbk-asortiman",
+        "naziv": "SMBK prirodni preparati i kućna rešenja",
+        "cena": "Po izboru",
         "kljucne_rec": ["glukoz", "šećer", "gvožđ", "hemoglobin", "pritisak", "energij", "zdravlj"],
-        "indikacija": "Kompletan asortiman prirodnih preparata i praktičnih rešenja iz radionice SMBK / Bašta prirode.",
-        "upotreba": "Pogledajte aktuelnu ponudu direktno na sajtu smbk.rs ili nas kontaktirajte za savet.",
+        "indikacija": "Kompletna ponuda prirodnih preparata i praktičnih uređaja iz radionice Bašta prirode / SMBK.",
+        "upotreba": "Pogledajte sve proizvode na www.smbk.rs ili pozovite 063/252-441 za savet.",
         "link": "https://www.smbk.rs",
         "oznaka": "SMBK • www.smbk.rs"
     }
 ]
 
-# Dodatni praktični recepti za lekovito bilje i čajeve po oblastima odstupanja
+PAKETI_KURE = {
+    "jetra_masnoce": {
+        "naziv": "Paket za regeneraciju jetre i regulaciju masnoća (30 dana)",
+        "sastav": "Tinktura semena sikavice + Brezin sok 5L",
+        "opis": "Sinergijska kombinacija silimarina iz sikavice i prirodnog soka breze za dubinsko čišćenje jetre i snižavanje triglicerida i LDL holesterola.",
+        "promo_kod": "ZDRAVLJE10",
+        "link": "https://www.smbk.rs/prodavnica/"
+    },
+    "imunitet_detoks": {
+        "naziv": "Paket za imunitet, otpornost i detoksikaciju (30 dana)",
+        "sastav": "Tinktura gljive Veselka + Brezin sok 5L",
+        "opis": "Kompletna prirodna podrška kod povišenih zapaljenskih markera, pada energije i oporavka organizma.",
+        "promo_kod": "ZDRAVLJE10",
+        "link": "https://www.smbk.rs/prodavnica/"
+    }
+}
+
+# ---------------------------------------------------------
+# 2. RECEPTI I 7-DNEVNI JELOVNICI PO OBLASTIMA
+# ---------------------------------------------------------
 RECEPTI_PO_OBLASTIMA = {
     "jetra": (
         "**Recept – Čajna mešavina za podršku jetri i žuči:** Pomešati jednake delove ploda sikavice (blago izgnječenog), "
@@ -88,6 +118,138 @@ RECEPTI_PO_OBLASTIMA = {
         "i 2 kolutića svežeg đumbira, kuvati 5 minuta, skloniti sa vatre, dodati 1 kašičicu koprive i ostaviti još 10 minuta. "
         "Procediti i piti toplo."
     )
+}
+
+JELOVNICI_7_DANA = {
+    "jetra_lipidi": {
+        "naslov": "7-dnevni jelovnik za rasterećenje jetre i snižavanje masnoća",
+        "dani": [
+            ("Ponedeljak", "Ovsene pahuljice sa lanenim semenom i jabukom", "Čorba od povrća, grilovani file oslića i blitva sa belim lukom", "Mladi nemasni sir, integralni dvopek i salata od rukole"),
+            ("Utorak", "Omlet od belanaca sa spanaćem i parče ražanog hleba", "Ćureće belo meso na žaru, kuvana brokula i šargarepa", "Potaž od bundeve i šaka sirovih oraha"),
+            ("Sreda", "Kefir sa čia semenom i bobičastim voćem", "Pasulj prebranac (bez zaprške) i kupus salata sa maslinovim uljem", "Pečena cvekla sa limunom i parče mladog sira"),
+            ("Četvrtak", "Palenta sa kiselim mlekom (1% m.m.)", "Dinstana piletina sa tikvicama i kinoom, zelena salata", "Tunjevina u sopstvenom soku sa paradajzom i crnim lukom"),
+            ("Petak", "Integralni tost sa humusom i krastavcem", "Skuša pečena u rerni sa ruzmarinom i krompir salata sa blitvom", "Čaša surutke i pečena jabuka sa cimetom"),
+            ("Subota", "Proso kuvano u vodi sa rendanom kruškom i cimetom", "Grašak sa šargarepom i pilećim fileom, cvekla salata", "Salata od leblebija, krastavca, peršuna i limunovog soka"),
+            ("Nedelja", "Kuvano jaje, paradajz, masline i parče heljdinog hleba", "Teleća čorba bez zaprške, bareno povrće i grilovana pastrmka", "Kiselo mleko sa kašičicom mlevenog lana")
+        ],
+        "lista_kupovina": [
+            "Riba (oslić, skuša, pastrmka), belo pileće/ćureće meso",
+            "Povrće: blitva, spanać, brokula, tikvice, cvekla, kupus, šargarepa, beli luk",
+            "Žitarice i mahunarke: ovsene pahuljice, ražani/heljdin hleb, proso, kinoa, pasulj, leblebije",
+            "Zdrave masti i dodaci: hladno ceđeno maslinovo ulje, laneno seme, orasi, limun, cimet, surutka"
+        ]
+    },
+    "krv_gvozdje": {
+        "naslov": "7-dnevni jelovnik za popravljanje krvne slike i gvožđa",
+        "dani": [
+            ("Ponedeljak", "Jaja na oko, integralni hleb i sveža paprika (vitamin C)", "Dinstana junetina sa šargarepom, spanać i salata od cvekle", "Humus na integralnom hlebu i ceđena pomorandža"),
+            ("Utorak", "Ovsena kaša sa kakaom, suvim grožđem i semenkama bundeve", "Sočivo varivo sa belim lukom i kupus salata sa limunom", "Salata od tunjevine, rukole i čeri paradajza"),
+            ("Sreda", "Namaz od avokada i kuvanog jajeta na ražanom hlebu", "Pileća džigerica na žaru sa blitvom i limunom", "Smuti od cvekle, šargarepe, jabuke i limuna"),
+            ("Četvrtak", "Heljdina pita sa spanaćem i čaša kefira (odvojeno od glavnog obroka sa gvožđem)", "Ćuretina sa prosom i brokulom na pari", "Sardina sa crnim lukom i integralnim hlebom"),
+            ("Petak", "Proso sa suvim kajsijama, bademima i kivijem", "Pasulj sa suvim mesom (nemasnim) i salata od kiselog kupusa", "Salata od kuvanih jaja, spanaća i semenki suncokreta"),
+            ("Subota", "Omlet sa pečurkama i peršunom, svež paradajz", "Juneći gulaš sa integralnom testeninom i cvekla salata", "Pečena bundeva sa orasima i cimetom"),
+            ("Nedelja", "Integralni sendvič sa ćurećim prsima, rukolom i paprikom", "Losos ili pastrmka sa keljom i belim lukom", "Kuvano žito sa orasima i limunovom koricom")
+        ],
+        "lista_kupovina": [
+            "Meso i riba: junetina, pileća džigerica, ćuretina, sardina, pastrmka",
+            "Biljni izvori gvožđa: spanać, blitva, kelj, sočivo, pasulj, cvekla, semenke bundeve, kakao",
+            "Izvori vitamina C za apsorpciju: limun, pomorandža, kivi, sveža paprika, kiseli kupus"
+        ]
+    },
+    "opsti_balans": {
+        "naslov": "7-dnevni mediteransko-prirodni jelovnik za energiju i ravnotežu",
+        "dani": [
+            ("Ponedeljak", "Ovsena kaša sa orasima, lanom i jabukom", "Pileća supa sa povrćem, pečena piletina i mešana salata", "Mladi sir, paradajz i parče integralnog hleba"),
+            ("Utorak", "Dva kuvana jaja, avokado ili masline i ražani hleb", "Pastrmka na žaru, blitva sa krompirom i belim lukom", "Kefir sa kašičicom čia semenki"),
+            ("Sreda", "Palenta sa kiselim mlekom", "Varivo od boranije sa šargarepom i salata od kupusa", "Tunjevina salata sa kukuruzom i rukolom"),
+            ("Četvrtak", "Integralni tost sa kikiriki puterom (bez šećera) i bananom", "Ćureći medaljoni sa tikvicama i kinoom", "Potaž od brokule i šaka badema"),
+            ("Petak", "Proso sa rendanom jabukom i cimetom", "Oslić iz rerne sa limunom i salata od cvekle", "Humus sa štapićima šargarepe i krastavca"),
+            ("Subota", "Omlet sa povrćem (paprika, tikvica, spanać)", "Dinstana teletina sa graškom i zelena salata", "Kiselo mleko i integralni dvopek"),
+            ("Nedelja", "Heljdine palačinke sa mladim sirom", "Domaća čorba, pečeno belo meso i grilovano povrće", "Voćna salata od sezonskog voća i oraha")
+        ],
+        "lista_kupovina": [
+            "Sveže sezonsko povrće i salate (zelena, kupus, cvekla, brokula, tikvice)",
+            "Kvalitetni proteini: riba, piletina, ćuretina, jaja, mladi sir, kefir",
+            "Integralne žitarice, orašasti plodovi, semenke i hladno ceđeno maslinovo ulje"
+        ]
+    }
+}
+
+# ---------------------------------------------------------
+# 3. BAZA INTERAKCIJA LEKOVA I BILJNIH PREPARATA
+# ---------------------------------------------------------
+INTERAKCIJE_LEKOVA = [
+    {
+        "lek_kljucne": ["farfarin", "varfarin", "sintrom", "aspirin", "cardiopirin", "plavix", "klopidogrel", "eliquis", "xarelto", "razređivanje", "antikoagulan"],
+        "upozorenje": (
+            "**Oprez kod lekova za razređivanje krvi (antikoagulansi/antiagregaciona terapija):** "
+            "Biljke i dodaci poput belog luka u velikim dozama, đumbira, ginka, kurkume i kantariona mogu pojačati dejstvo "
+            "lekova protiv zgrušavanja krvi. Obavezno se posavetujte sa lekarom pre uvođenja koncentrisanih tinktura."
+        )
+    },
+    {
+        "lek_kljucne": ["pritisak", "enalapril", "ramipril", "amlodipin", "bisoprolol", "losartan", "diuretik", "furosemid", "lasix", "hidrohlortiazid"],
+        "upozorenje": (
+            "**Oprez kod terapije za krvni pritisak i diuretika:** "
+            "Prirodni diuretici (list breze, brezin sok, rastavić, kukuruzna svila) podstiču izbacivanje tečnosti i mogu dodatno "
+            "sniziti pritisak ili uticati na nivo kalijuma. Pratite krvni pritisak i pravite razmak od najmanje 2 sata između leka i biljnih preparata."
+        )
+    },
+    {
+        "lek_kljucne": ["metformin", "gluformin", "siofor", "glimepirid", "insulin", "šećer", "dijabetes"],
+        "upozorenje": (
+            "**Oprez kod lekova za šećer (antidijabetici / insulin):** "
+            "Cimet, list duda, piskavica i čičoka mogu dodatno sniziti nivo glukoze u krvi. Redovno merite jutarnji i dnevni šećer "
+            "kako ne bi došlo do hipoglikemije."
+        )
+    },
+    {
+        "lek_kljucne": ["statin", "atorvastatin", "rosuvastatin", "simvastatin", "sortis", "roswera", "masnoće"],
+        "upozorenje": (
+            "**Napomena uz lekove za masnoće (statine):** "
+            "Izbegavajte grejpfrut i koncentrisani kantarion jer utiču na jetrene enzime (CYP3A4) koji razgrađuju statine. "
+            "Sikavica (silimarin) se često koristi kao podrška jetri, ali uz konsultaciju sa lekarom i razmak od 2 sata."
+        )
+    },
+    {
+        "lek_kljucne": ["euthyrox", "letrox", "tiroksin", "štitna", "stitna"],
+        "upozorenje": (
+            "**Važno pravilo za terapiju štitne žlezde (levotiroksin):** "
+            "Lek se uzima ujutru na prazan stomak sa vodom, a svi biljni čajevi, tinkture, sokovi, gvožđe i kalcijum moraju se "
+            "uzimati najmanje 3–4 sata kasnije kako ne bi smanjili apsorpciju leka."
+        )
+    }
+]
+
+# ---------------------------------------------------------
+# 4. SIMPTOM-CHECKER (KADA KORISNIK NEMA LABORATORIJSKI NALAZ)
+# ---------------------------------------------------------
+SIMPTOMI_VODIC = {
+    "Hroničan umor, malaksalost i pospanost": {
+        "analize": ["Kompletna krvna slika (KKS)", "Gvožđe i Feritin", "Vitamin D i Vitamin B12", "TSH, FT3, FT4 (štitna žlezda)", "Glukoza"],
+        "savet": "Čest uzrok umora je skriveni manjak gvožđa (nizak feritin), nedostatak vitamina D ili usporena štitna žlezda.",
+        "proizvod_id": "brezin-sok"
+    },
+    "Težina ispod desnog rebarnog luka, nadutost i masna hrana": {
+        "analize": ["AST, ALT, GGT", "Ukupni i direktni bilirubin", "Holesterol, HDL, LDL, Trigliceridi", "Ultrazvuk abdomena"],
+        "savet": "Ukazuje na opterećenje jetre i žučnih puteva. Smanjite prženu hranu, šećer i alkohol.",
+        "proizvod_id": "tinktura-sikavice"
+    },
+    "Otok nogu, učestalo ili otežano mokrenje, pesak u bubrezima": {
+        "analize": ["Kompletan pregled urina sa sedimentom", "Urea i Kreatinin", "Mokraćna kiselina", "Natrijum i Kalijum"],
+        "savet": "Pojačajte unos čiste vode i biljnih napitaka za drenažu urinarnog trakta.",
+        "proizvod_id": "brezin-sok"
+    },
+    "Pad imuniteta, česte prehlade i spor oporavak": {
+        "analize": ["KKS sa leukocitarnom formulom", "CRP i Sedimentacija", "Vitamin D", "Cink i Gvožđe"],
+        "savet": "Fokusirajte se na obnovu crevne flore, san, antioksidanse i prirodne imunomodulatore.",
+        "proizvod_id": "tinktura-veselke"
+    },
+    "Bolovi i ukočenost u zglobovima i mišićima": {
+        "analize": ["Mokraćna kiselina", "CRP i Sedimentacija", "Reuma faktor (RF)", "Vitamin D i Kalcijum"],
+        "savet": "Proverite mokraćnu kiselinu (giht) i zapaljenske markere, smanjite crveno meso i suhomesnato.",
+        "proizvod_id": "tinktura-veselke"
+    }
 }
 
 KATEGORIJE_PARAMETARA = {
@@ -294,6 +456,184 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
     return pronadjeni
 
 
+# ---------------------------------------------------------
+# 5. KALKULATORI ZDRAVSTVENIH INDEKSA IZ UNETIH PARAMETARA
+# ---------------------------------------------------------
+def izracunaj_zdravstvene_indekse(
+    uneseni_parametri: Dict[str, float],
+    pol: str,
+    godine: int,
+    visina_cm: float = 0.0,
+    tezina_kg: float = 0.0
+) -> List[Dict[str, str]]:
+    """Računa kliničke odnose i indekse iz postojećih parametara."""
+    mapa: Dict[str, float] = {}
+    for k, v in uneseni_parametri.items():
+        mapa[_kratak_naziv(k).lower()] = v
+
+    def nadji_val(kljucne: List[str]) -> Optional[float]:
+        for k, v in mapa.items():
+            if any(kw in k for kw in kljucne):
+                return v
+        return None
+
+    indeksi = []
+
+    # 1. BMI (Indeks telesne mase) i dnevni unos vode
+    if visina_cm > 100 and tezina_kg > 25:
+        visina_m = visina_cm / 100.0
+        bmi = round(tezina_kg / (visina_m ** 2), 1)
+        if bmi < 18.5:
+            procena_bmi = "⬇️ Pothranjenost"
+        elif bmi < 25.0:
+            procena_bmi = "✅ Idealna telesna masa"
+        elif bmi < 30.0:
+            procena_bmi = "⚠️ Prekomerna telesna masa"
+        else:
+            procena_bmi = "⬆️ Gojaznost"
+        indeksi.append({
+            "Indeks": "BMI (Indeks telesne mase)",
+            "Vrednost": f"{bmi} kg/m²",
+            "Referentno": "18.5 – 24.9 kg/m²",
+            "Tumačenje": f"{procena_bmi} (Preporučen unos vode: ~{round(tezina_kg * 0.033, 1)} L/dan)"
+        })
+
+    # 2. Trigliceridi / HDL odnos (marker insulinske rezistencije i kardio rizika)
+    tg = nadji_val(["triglicerid"])
+    hdl = nadji_val(["hdl"])
+    if tg and hdl and hdl > 0:
+        odnos_tg_hdl = round(tg / hdl, 2)
+        if odnos_tg_hdl < 0.87:
+            t_tg = "✅ Optimalan (nizak rizik od insulinske rezistencije)"
+        elif odnos_tg_hdl <= 1.74:
+            t_tg = "⚠️ Umeren rizik (pratiti unos prostih šećera)"
+        else:
+            t_tg = "⬆️ Povišen rizik (moguća insulinska rezistencija i metaboličko opterećenje)"
+        indeksi.append({
+            "Indeks": "Odnos Trigliceridi / HDL",
+            "Vrednost": str(odnos_tg_hdl),
+            "Referentno": "< 0.87 (optimalno)",
+            "Tumačenje": t_tg
+        })
+
+    # 3. Ukupni holesterol / HDL indeks (Aterogeni indeks)
+    chol = nadji_val(["holesterol"])
+    if chol and hdl and hdl > 0 and chol > hdl:
+        odnos_chol_hdl = round(chol / hdl, 2)
+        if odnos_chol_hdl < 3.5:
+            t_ch = "✅ Odličan kardiovaskularni profil"
+        elif odnos_chol_hdl <= 5.0:
+            t_ch = "⚠️ Graničan rizik za krvne sudove"
+        else:
+            t_ch = "⬆️ Povišen aterogeni rizik (potrebna korekcija ishrane)"
+        indeksi.append({
+            "Indeks": "Indeks Ukupni Holesterol / HDL",
+            "Vrednost": str(odnos_chol_hdl),
+            "Referentno": "< 3.5 (optimalno)",
+            "Tumačenje": t_ch
+        })
+
+    # 4. De Ritisov odnos (AST / ALT)
+    ast = nadji_val(["ast"])
+    alt = nadji_val(["alt"])
+    if ast and alt and alt > 0:
+        de_ritis = round(ast / alt, 2)
+        if 0.8 <= de_ritis <= 1.2:
+            t_dr = "✅ Uravnotežen odnos jetrenih enzima"
+        elif de_ritis < 0.8:
+            t_dr = "ℹ️ Češće kod masne jetre ili metaboličkog opterećenja"
+        else:
+            t_dr = "⚠️ Povišen odnos AST/ALT (savetuje se konsultacija sa lekarom i podrška jetri)"
+        indeksi.append({
+            "Indeks": "De Ritisov odnos (AST / ALT)",
+            "Vrednost": str(de_ritis),
+            "Referentno": "0.80 – 1.20",
+            "Tumačenje": t_dr
+        })
+
+    # 5. eGFR (CKD-EPI 2021 procena jačine glomerularne filtracije bubrega)
+    kreatinin = nadji_val(["kreatinin"])
+    if kreatinin and kreatinin > 0 and godine > 0:
+        # Pretpostavka: u Srbiji se kreatinin najčešće izražava u µmol/L (ako je > 15, konvertujemo u mg/dL deljenjem sa 88.4)
+        scr_mg = kreatinin / 88.4 if kreatinin > 15 else kreatinin
+        is_female = pol.lower() in ["žena", "zena", "female", "f"]
+        kappa = 0.7 if is_female else 0.9
+        alpha = -0.241 if is_female else -0.302
+        sex_mult = 1.012 if is_female else 1.0
+        egfr = 142 * (min(scr_mg / kappa, 1.0) ** alpha) * (max(scr_mg / kappa, 1.0) ** -1.200) * (0.9938 ** godine) * sex_mult
+        egfr_val = round(egfr, 1)
+        if egfr_val >= 90:
+            t_egfr = "✅ Normalna filtraciona funkcija bubrega"
+        elif egfr_val >= 60:
+            t_egfr = "ℹ️ Blago snižena filtracija (pratiti hidrataciju i pritisak)"
+        else:
+            t_egfr = "⬆️ Snižena bubrežna filtracija (obavezan pregled nefrologa)"
+        indeksi.append({
+            "Indeks": "eGFR (Procena funkcije bubrega)",
+            "Vrednost": f"{egfr_val} mL/min/1.73m²",
+            "Referentno": "≥ 90 mL/min/1.73m²",
+            "Tumačenje": t_egfr
+        })
+
+    return indeksi
+
+
+# ---------------------------------------------------------
+# 6. UPOREDNA ANALIZA STAROG I NOVOG NALAZA
+# ---------------------------------------------------------
+def uporedi_dva_nalaza(
+    stari_parametri: Dict[str, float],
+    novi_parametri: Dict[str, float],
+    pol: str
+) -> List[Dict[str, Any]]:
+    """Poredi vrednosti pre i posle terapije/kure i procenjuje trend."""
+    stari_mapa = {_kratak_naziv(k): (k, v) for k, v in stari_parametri.items()}
+    novi_mapa = {_kratak_naziv(k): (k, v) for k, v in novi_parametri.items()}
+
+    zajednicki = [k for k in novi_mapa.keys() if k in stari_mapa]
+    poredjenje = []
+
+    for kratak in zajednicki:
+        orig_k, v_novi = novi_mapa[kratak]
+        _, v_stari = stari_mapa[kratak]
+        razlika = round(v_novi - v_stari, 2)
+        procenat = round(((v_novi - v_stari) / v_stari) * 100, 1) if v_stari != 0 else 0.0
+
+        opseg = dohvati_opseg(orig_k, pol)
+        trend = "➡️ Bez promene"
+        if opseg:
+            min_v, max_v, jed = opseg
+            sredina = (min_v + max_v) / 2.0
+            stara_udaljenost = abs(v_stari - sredina)
+            nova_udaljenost = abs(v_novi - sredina)
+            if min_v <= v_novi <= max_v and not (min_v <= v_stari <= max_v):
+                trend = "✅ Normalizovano!"
+            elif nova_udaljenost < stara_udaljenost:
+                trend = "📈 Poboljšanje (bliže normali)"
+            elif nova_udaljenost > stara_udaljenost:
+                trend = "⚠️ Odstupanje se povećalo"
+        else:
+            jed = ""
+            if razlika > 0:
+                trend = f"⬆️ Porast (+{procenat}%)"
+            elif razlika < 0:
+                trend = f"⬇️ Pad ({procenat}%)"
+
+        poredjenje.append({
+            "Parametar": kratak,
+            "Stari nalaz": v_stari,
+            "Novi nalaz": v_novi,
+            "Promena": f"{razlika:+.2f} ({procenat:+.1f}%)",
+            "Jedinica": jed,
+            "Procena trenda": trend
+        })
+
+    return poredjenje
+
+
+# ---------------------------------------------------------
+# 7. PRETRAGA BAZA, INTERAKCIJA, JELOVNIKA I PROIZVODA
+# ---------------------------------------------------------
 def dohvati_preporuke_iz_sqlite(kljucne_reci: List[str]) -> List[Dict[str, str]]:
     if not os.path.exists(DB_PATH) or not kljucne_reci:
         return []
@@ -367,8 +707,22 @@ def pretrazi_recnik_znanja(recnik: Dict[str, Any], parametar: str, status: str) 
     return jedinstveno
 
 
-def izdvoji_recepte_i_preporucene_proizvode(odstupanja: List[Dict[str, Any]], simptomi: str) -> Tuple[List[str], List[Dict[str, str]]]:
-    """Na osnovu odstupanja i simptoma bira recepte od lekovitog bilja i proizvode sa smbk.rs."""
+def proveri_interakcije_lekova(tekst_terapije: str) -> List[str]:
+    """Proverava da li korisnik u polju simptomi/terapija pominje lekove koji imaju interakcije sa biljem."""
+    if not tekst_terapije:
+        return []
+    t_low = tekst_terapije.lower()
+    upozorenja = []
+    for stavka in INTERAKCIJE_LEKOVA:
+        if any(kw in t_low for kw in stavka["lek_kljucne"]):
+            upozorenja.append(stavka["upozorenje"])
+    return upozorenja
+
+
+def izdvoji_recepte_jelovnik_i_proizvode(
+    odstupanja: List[Dict[str, Any]],
+    simptomi: str
+) -> Tuple[List[str], Dict[str, Any], List[Dict[str, str]], Optional[Dict[str, str]]]:
     kontekst = " ".join(
         [o["Parametar"] for o in odstupanja] + [o["status_kod"] for o in odstupanja] + [simptomi or ""]
     ).lower()
@@ -388,24 +742,41 @@ def izdvoji_recepte_i_preporucene_proizvode(odstupanja: List[Dict[str, Any]], si
     if not recepti and odstupanja:
         recepti.append(RECEPTI_PO_OBLASTIMA["imunitet_upale"])
 
-    # Odabir preporučenih proizvoda iz SMBK_KATALOG
+    # Odabir 7-dnevnog jelovnika
+    if any(k in kontekst for k in ["ast", "alt", "ggt", "bilirubin", "jetr", "holesterol", "ldl", "triglicerid"]):
+        jelovnik = JELOVNICI_7_DANA["jetra_lipidi"]
+    elif any(k in kontekst for k in ["gvožđ", "hemoglobin", "eritrocit", "feritin", "anemij"]):
+        jelovnik = JELOVNICI_7_DANA["krv_gvozdje"]
+    else:
+        jelovnik = JELOVNICI_7_DANA["opsti_balans"]
+
+    # Odabir preporučenih proizvoda
     preporuceni_smbk = []
     for stavka in SMBK_KATALOG[:3]:
         if any(kw in kontekst for kw in stavka["kljucne_rec"]):
             preporuceni_smbk.append(stavka)
-
-    # Ako nema specifičnog poklapanja, istakni prva tri glavna proizvoda (Brezin sok, Sikavica, Veselka)
     if not preporuceni_smbk:
         preporuceni_smbk = SMBK_KATALOG[:3]
 
-    return recepti, preporuceni_smbk
+    # Odabir kombinovanog paketa (kure za 30 dana)
+    paket = None
+    if any(k in kontekst for k in ["ast", "alt", "ggt", "bilirubin", "jetr", "holesterol", "ldl", "triglicerid"]):
+        paket = PAKETI_KURE["jetra_masnoce"]
+    elif any(k in kontekst for k in ["crp", "leukocit", "sedimentacij", "imunit", "upal", "bubre", "urin"]):
+        paket = PAKETI_KURE["imunitet_detoks"]
+    elif odstupanja:
+        paket = PAKETI_KURE["imunitet_detoks"]
+
+    return recepti, jelovnik, preporuceni_smbk, paket
 
 
 def analiziraj_nalaz(
     uneseni_parametri: Dict[str, float],
     pol: str,
     godine: int,
-    simptomi: str = ""
+    simptomi: str = "",
+    visina_cm: float = 0.0,
+    tezina_kg: float = 0.0
 ) -> Dict[str, Any]:
     svi_rezultati = []
     odstupanja = []
@@ -465,20 +836,28 @@ def analiziraj_nalaz(
                     preporuke_proizvodi.append(f"**{kratak} ({status_kod}):** {item}")
 
     sqlite_dodaci = dohvati_preporuke_iz_sqlite(kljucne_reci_za_db)
-    recepti_bilje, preporuceni_smbk = izdvoji_recepte_i_preporucene_proizvode(odstupanja, simptomi)
+    indeksi = izracunaj_zdravstvene_indekse(uneseni_parametri, pol, godine, visina_cm, tezina_kg)
+    upozorenja_lekovi = proveri_interakcije_lekova(simptomi)
+    recepti_bilje, jelovnik_7_dana, preporuceni_smbk, paket_kura = izdvoji_recepte_jelovnik_i_proizvode(odstupanja, simptomi)
     ai_tumacenje = generisi_ai_tumacenje(odstupanja, svi_rezultati, pol, godine, simptomi)
+    datum_kontrole = (datetime.now() + timedelta(days=35)).strftime("%d.%m.%Y.")
 
     return {
         "svi_rezultati": svi_rezultati,
         "odstupanja": odstupanja,
+        "indeksi": indeksi,
+        "upozorenja_lekovi": upozorenja_lekovi,
         "ishrana": preporuke_ishrana,
+        "jelovnik_7_dana": jelovnik_7_dana,
         "alternativa": preporuke_alternativa,
         "recepti_bilje": recepti_bilje,
         "proizvodi": preporuke_proizvodi,
         "preporuceni_smbk": preporuceni_smbk,
+        "paket_kura": paket_kura,
         "katalog_smbk": SMBK_KATALOG,
         "sqlite_dodaci": sqlite_dodaci,
-        "ai_tumacenje": ai_tumacenje
+        "ai_tumacenje": ai_tumacenje,
+        "datum_kontrole": datum_kontrole
     }
 
 
@@ -512,7 +891,7 @@ def generisi_ai_tumacenje(
             client = OpenAI(api_key=api_key)
             prompt = (
                 f"Ti si stručni konsultant za integrativnu medicinu, kliničku biohemiju i fitoterapiju.\n"
-                f"Pacijent: pol={pol}, godine={godine}, simptomi='{simptomi or 'nije navedeno'}'.\n"
+                f"Pacijent: pol={pol}, godine={godine}, simptomi/terapija='{simptomi or 'nije navedeno'}'.\n"
                 f"Odstupanja u laboratorijskom nalazu:\n{opis_odstupanja}\n\n"
                 f"Napiši jasno, stručno i empatično tumačenje na srpskom jeziku podeljeno u 4 celine:\n"
                 f"1. **Šta ovi rezultati znače u praksi**.\n"
@@ -614,9 +993,13 @@ def generisi_pdf_izvestaj(
     story = []
     datum = datetime.now().strftime("%d.%m.%Y. %H:%M")
 
-    story.append(Paragraph("ANALIZA ZDRAVLJA – Laboratorijski i holistički izveštaj", title_style))
+    story.append(Paragraph("ANALIZA ZDRAVLJA – Kompletni laboratorijski i holistički izveštaj", title_style))
     story.append(Spacer(1, 6))
-    story.append(Paragraph(f"<b>Korisnik:</b> {ime_pacijenta or 'Anonimni korisnik'} | <b>Pol:</b> {pol} | <b>Godine:</b> {godine} | <b>Datum:</b> {datum}", body_style))
+    story.append(Paragraph(
+        f"<b>Korisnik:</b> {ime_pacijenta or 'Anonimni korisnik'} | <b>Pol:</b> {pol} | <b>Godine:</b> {godine} | "
+        f"<b>Datum:</b> {datum} | <b>Predlog kontrole:</b> {rezultat_analize.get('datum_kontrole', '')}",
+        body_style
+    ))
     story.append(Spacer(1, 12))
 
     story.append(Paragraph("1. Pregled unetih laboratorijskih parametara", h2_style))
@@ -642,9 +1025,22 @@ def generisi_pdf_izvestaj(
         ("PADDING", (0, 0), (-1, -1), 5),
     ]))
     story.append(t)
-    story.append(Spacer(1, 12))
+    story.append(Spacer(1, 10))
 
-    story.append(Paragraph("2. Stručno tumačenje i predlog akcije", h2_style))
+    if rezultat_analize.get("indeksi"):
+        story.append(Paragraph("2. Izračunati klinički i zdravstveni indeksi", h2_style))
+        for idx_item in rezultat_analize["indeksi"]:
+            clean_t = idx_item["Tumačenje"].replace("✅ ", "").replace("⚠️ ", "").replace("⬆️ ", "").replace("⬇️ ", "").replace("ℹ️ ", "")
+            story.append(Paragraph(f"• <b>{idx_item['Indeks']}:</b> {idx_item['Vrednost']} (ref: {idx_item['Referentno']}) – {clean_t}", body_style))
+        story.append(Spacer(1, 8))
+
+    if rezultat_analize.get("upozorenja_lekovi"):
+        story.append(Paragraph("Važna upozorenja o interakcijama sa terapijom", h2_style))
+        for up in rezultat_analize["upozorenja_lekovi"]:
+            story.append(Paragraph("• " + up.replace("**", ""), body_style))
+        story.append(Spacer(1, 8))
+
+    story.append(Paragraph("3. Stručno tumačenje i predlog akcije", h2_style))
     clean_ai = rezultat_analize["ai_tumacenje"].replace("### ", "").replace("**", "")
     for paragraf in clean_ai.split("\n\n"):
         if paragraf.strip():
@@ -652,23 +1048,47 @@ def generisi_pdf_izvestaj(
             story.append(Spacer(1, 6))
 
     if rezultat_analize["ishrana"]:
-        story.append(Paragraph("3. Preporuke za ishranu", h2_style))
+        story.append(Paragraph("4. Preporuke za ishranu", h2_style))
         for item in rezultat_analize["ishrana"]:
             story.append(Paragraph("• " + item.replace("**", ""), body_style))
 
+    jelovnik = rezultat_analize.get("jelovnik_7_dana")
+    if jelovnik:
+        story.append(Paragraph(f"5. {jelovnik['naslov']}", h2_style))
+        j_tabela = [["Dan", "Doručak", "Ručak", "Večera"]]
+        for dan, dor, ruc, vec in jelovnik["dani"]:
+            j_tabela.append([dan, dor, ruc, vec])
+        jt = Table(j_tabela, colWidths=[65, 140, 150, 135])
+        jt.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#388E3C")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTNAME", (0, 0), (-1, -1), font_name),
+            ("FONTSIZE", (0, 0), (-1, -1), 7.5),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.whitesmoke, colors.white]),
+            ("PADDING", (0, 0), (-1, -1), 4),
+        ]))
+        story.append(jt)
+        story.append(Spacer(1, 8))
+
     if rezultat_analize.get("recepti_bilje") or rezultat_analize["alternativa"]:
-        story.append(Paragraph("4. Lekovito bilje i recepti", h2_style))
+        story.append(Paragraph("6. Lekovito bilje i recepti", h2_style))
         for item in rezultat_analize.get("recepti_bilje", []):
             story.append(Paragraph("• " + item.replace("**", ""), body_style))
         for item in rezultat_analize["alternativa"]:
             story.append(Paragraph("• " + item.replace("**", ""), body_style))
 
-    if rezultat_analize["proizvodi"] or rezultat_analize.get("preporuceni_smbk"):
-        story.append(Paragraph("5. Prirodni proizvodi – Bašta prirode / SMBK (www.smbk.rs)", h2_style))
-        for p in rezultat_analize.get("preporuceni_smbk", []):
-            story.append(Paragraph(f"• {p['naziv']}: {p['indikacija']} ({p['link']})", body_style))
-        for item in rezultat_analize["proizvodi"]:
-            story.append(Paragraph("• " + item.replace("**", ""), body_style))
+    if rezultat_analize.get("preporuceni_smbk"):
+        story.append(Paragraph("7. Preporučeni prirodni proizvodi – Bašta prirode / SMBK", h2_style))
+        for p in rezultat_analize["preporuceni_smbk"]:
+            story.append(Paragraph(f"• <b>{p['naziv']}</b> ({p['cena']}): {p['indikacija']} – {p['link']}", body_style))
+        paket = rezultat_analize.get("paket_kura")
+        if paket:
+            story.append(Spacer(1, 4))
+            story.append(Paragraph(
+                f"<b>Preporučena kura (30 dana):</b> {paket['naziv']} ({paket['sastav']}) – Promo kod: <b>{paket['promo_kod']}</b>",
+                body_style
+            ))
 
     story.append(Spacer(1, 14))
     story.append(Paragraph(
