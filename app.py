@@ -13,7 +13,6 @@ from lis_referentne_baze import (
 from analiza_engine import (
     ekstraktuj_tekst_iz_fajla,
     parsiraj_parametre_iz_teksta,
-    ocitaj_parametre_sa_fajlova,
     analiziraj_nalaz,
     uporedi_dva_nalaza,
     generisi_pdf_izvestaj,
@@ -106,11 +105,10 @@ st.markdown("""
 
 if "ocr_vrednosti" not in st.session_state:
     st.session_state["ocr_vrednosti"] = {}
-    st.session_state["ocr_kvalitativni_urin"] = {}
-if "ocr_kvalitativni_urin" not in st.session_state:
-    st.session_state["ocr_kvalitativni_urin"] = {}
 if "ocr_sirovi_tekst" not in st.session_state:
     st.session_state["ocr_sirovi_tekst"] = ""
+if "ocitan_pdf_bytes" not in st.session_state:
+    st.session_state["ocitan_pdf_bytes"] = b""
 if "pristup_otkljucan" not in st.session_state:
     st.session_state["pristup_otkljucan"] = False
 
@@ -245,6 +243,14 @@ with rezim_tabs[0]:
                 })
             df_ocr = pd.DataFrame(ocr_rows)
             st.dataframe(df_ocr.style.apply(stilizuj_red_odstupanja, axis=1), use_container_width=True, hide_index=True)
+
+        if st.session_state.get("ocitan_pdf_bytes"):
+            st.download_button(
+                label="📄 Preuzmi očitan OCR PDF dokument",
+                data=st.session_state["ocitan_pdf_bytes"],
+                file_name="Ocitan_Laboratorijski_Nalaz_OCR.pdf",
+                mime="application/pdf",
+            )
 
         if st.session_state["ocr_sirovi_tekst"]:
             with st.expander("Prikaži očitan sirovi tekst sa nalaza"):
