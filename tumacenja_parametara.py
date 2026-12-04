@@ -1,5 +1,13 @@
 from typing import Dict, Any
 
+# Detaljna tumačenja pojedinačnih LIS parametara:
+# Svaki unos sadrži:
+#   - sta_je: kratak opis uloge parametra
+#   - nisko: šta znači kada je ispod referentnog opsega (L)
+#   - visoko: šta znači kada je iznad referentnog opsega (H)
+#   - uzroci: mogući uzroci odstupanja
+#   - resavanje: praktični koraci, ishrana, praćenje i konsultacija sa lekarom
+
 TUMACENJA_PARAMETARA: Dict[str, Dict[str, str]] = {
     "Leukociti": {
         "sta_je": "Ukupan broj belih krvnih zrnaca koja učestvuju u imunološkoj odbrani organizma.",

@@ -106,6 +106,7 @@ st.markdown("""
 
 if "ocr_vrednosti" not in st.session_state:
     st.session_state["ocr_vrednosti"] = {}
+        st.session_state["ocr_kvalitativni_urin"] = {}
 if "ocr_kvalitativni_urin" not in st.session_state:
     st.session_state["ocr_kvalitativni_urin"] = {}
 if "ocr_sirovi_tekst" not in st.session_state:
@@ -163,7 +164,6 @@ with st.sidebar:
     st.divider()
     if st.button("🗑️ Resetuj sve unete vrednosti", use_container_width=True):
         st.session_state["ocr_vrednosti"] = {}
-        st.session_state["ocr_kvalitativni_urin"] = {}
         st.session_state["ocr_sirovi_tekst"] = ""
         st.session_state["pristup_otkljucan"] = False
         for key in list(st.session_state.keys()):
@@ -202,23 +202,31 @@ with rezim_tabs[0]:
             pokreni_ocr = st.button("🔍 Očitaj parametre iz dokumenta", type="primary", use_container_width=True)
 
         if uploaded_files and pokreni_ocr:
-            with st.spinner("Očitavam laboratorijski nalaz i upisujem vrednosti u LIS polja..."):
-                fajlovi_lista = [(uf.read(), uf.name) for uf in uploaded_files]
-                prepoznati, kval_urin, log_tekst = ocitaj_parametre_sa_fajlova(fajlovi_lista)
-                st.session_state["ocr_sirovi_tekst"] = log_tekst
+            with st.spinner("Očitavam laboratorijski nalaz i usklađujem LIS nazive parametara..."):
+                svi_tekstovi = []
+                for uf in uploaded_files:
+                    fb = uf.read()
+                    txt_deo = ekstraktuj_tekst_iz_fajla(fb, uf.name)
+                    if txt_deo:
+                        svi_tekstovi.append(f"--- {uf.name} ---\n{txt_deo}")
+                sirovi_tekst = "\n\n".join(svi_tekstovi)
+                st.session_state["ocr_sirovi_tekst"] = sirovi_tekst
+                sirovi_parsirani = parsiraj_parametre_iz_teksta(sirovi_tekst)
+                prepoznati = {}
+                for k_raw, v_raw in sirovi_parsirani.items():
+                    kanon_k = normalizuj_naziv_parametra(k_raw)
+                    prepoznati[kanon_k] = round(float(v_raw), 2)
 
                 st.session_state["ocr_vrednosti"].clear()
                 st.session_state["ocr_vrednosti"].update(prepoznati)
-                st.session_state["ocr_kvalitativni_urin"] = kval_urin
-
                 for k_state in list(st.session_state.keys()):
                     if k_state.startswith("param_"):
                         del st.session_state[k_state]
                 for p_naziv, p_val in prepoznati.items():
-                    st.session_state[f"param_{p_naziv}"] = float(p_val)
+                    st.session_state[f"param_{p_naziv}"] = round(float(p_val), 2)
 
-                if prepoznati or kval_urin:
-                    st.success(f"✅ Uspešno prepoznato i upisano **{len(prepoznati)}** numeričkih i **{len(kval_urin)}** kvalitativnih parametara!")
+                if prepoznati:
+                    st.success(f"✅ Uspešno prepoznato i usklađeno **{len(prepoznati)}** parametara prema LIS nazivima!")
                     st.rerun()
                 else:
                     st.warning("⚠️ Nije automatski prepoznat nijedan parametar. Proverite kvalitet slike ili unesite vrednosti ručno u Koraku 2.")
@@ -259,15 +267,13 @@ with rezim_tabs[0]:
                 ref_tekst = formatiraj_ref_tekst(param)
                 default_val = float(st.session_state["ocr_vrednosti"].get(param, 0.0))
                 with cols[idx % 3]:
-                    dec_fmt = "%.3f" if param in ("Bazofili #", "Specificna tezina urina") else "%.2f"
-                    step_val = 0.001 if param in ("Bazofili #", "Specificna tezina urina") else 0.01
                     val = st.number_input(
                         label=f"{param} ({ref_tekst})",
                         min_value=0.0,
                         max_value=100000.0,
                         value=default_val,
-                        step=step_val,
-                        format=dec_fmt,
+                        step=0.01,
+                        format="%.2f",
                         key=f"param_{param}",
                     )
                     if val > 0.0:
@@ -281,11 +287,7 @@ with rezim_tabs[0]:
                             )
 
             if kat_naziv == "Hemijski pregled urina":
-                if st.session_state.get("ocr_kvalitativni_urin"):
-                    with st.expander("📋 Očitani kvalitativni parametri urina sa vašeg nalaza", expanded=True):
-                        for k_u, v_u in st.session_state["ocr_kvalitativni_urin"].items():
-                            st.markdown(f"- **{k_u}:** `{v_u}`")
-                with st.expander("ℹ️ Referentne vrednosti kvalitativnih parametara urina (LIS)"):
+                with st.expander("ℹ️ Kvalitativni parametri hemijskog pregleda urina sa LIS nalaza"):
                     for k_u, v_u in LIS_KVALITATIVNI_URIN.items():
                         st.markdown(f"- **{k_u}:** {v_u}")
 
@@ -524,8 +526,10 @@ with rezim_tabs[1]:
             st.warning("Molimo vas da učitate oba fajla (i stari i novi nalaz).")
         else:
             with st.spinner("Očitavam i poredim oba laboratorijska nalaza..."):
-                p_stari, _, _ = ocitaj_parametre_sa_fajlova([(stari_fajl.read(), stari_fajl.name)])
-                p_novi, _, _ = ocitaj_parametre_sa_fajlova([(novi_fajl.read(), novi_fajl.name)])
+                txt_stari = ekstraktuj_tekst_iz_fajla(stari_fajl.read(), stari_fajl.name)
+                txt_novi = ekstraktuj_tekst_iz_fajla(novi_fajl.read(), novi_fajl.name)
+                p_stari = {normalizuj_naziv_parametra(k): v for k, v in parsiraj_parametre_iz_teksta(txt_stari).items()}
+                p_novi = {normalizuj_naziv_parametra(k): v for k, v in parsiraj_parametre_iz_teksta(txt_novi).items()}
                 tabela_poredjenja = uporedi_dva_nalaza(p_stari, p_novi, pol)
 
             if not tabela_poredjenja:
