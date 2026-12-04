@@ -86,6 +86,23 @@ if "ocr_vrednosti" not in st.session_state:
     st.session_state["ocr_vrednosti"] = {}
 if "ocr_sirovi_tekst" not in st.session_state:
     st.session_state["ocr_sirovi_tekst"] = ""
+if "pristup_otkljucan" not in st.session_state:
+    st.session_state["pristup_otkljucan"] = False
+
+
+def dohvati_validne_kodove() -> set:
+    podrazumevani = {"ZDRAVLJE2026"}
+    try:
+        if "VALIDNI_KODOVI" in st.secrets:
+            raw = st.secrets["VALIDNI_KODOVI"]
+            if isinstance(raw, (list, tuple, set)):
+                return {str(k).strip().upper() for k in raw if str(k).strip()}
+            if isinstance(raw, str):
+                return {k.strip().upper() for k in raw.split(",") if k.strip()}
+    except Exception:
+        pass
+    return podrazumevani
+
 
 st.markdown("""
 <div class="main-header">
@@ -116,6 +133,7 @@ with st.sidebar:
     if st.button("🗑️ Resetuj sve unete vrednosti", use_container_width=True):
         st.session_state["ocr_vrednosti"] = {}
         st.session_state["ocr_sirovi_tekst"] = ""
+        st.session_state["pristup_otkljucan"] = False
         for key in list(st.session_state.keys()):
             if key.startswith("param_"):
                 del st.session_state[key]
@@ -126,7 +144,6 @@ with st.sidebar:
         "i ne predstavljaju zvaničnu medicinsku dijagnozu."
     )
 
-# Glavna navigacija kroz 3 režima rada aplikacije
 rezim_tabs = st.tabs([
     "🧪 1. Analiza laboratorijskog nalaza",
     "📈 2. Uporedi stari i novi nalaz (Praćenje napretka)",
@@ -206,12 +223,52 @@ with rezim_tabs[0]:
 
     st.divider()
 
+    # =========================================================
+    # BLOK ZA IPS QR KOD (RSD) I KOD PRISTUPA
+    # =========================================================
+    with st.expander("💳 Plaćanje pristupa analizi putem IPS QR koda (RSD) i kod pristupa", expanded=not st.session_state["pristup_otkljucan"]):
+        col_qr1, col_qr2 = st.columns([1, 2])
+        with col_qr1:
+            st.image("ips_qr.png", caption="Skenirajte IPS QR kod u mBanking aplikaciji (RSD)", width=220)
+        with col_qr2:
+            st.markdown("""
+            **Uputstvo za uplatu u dinarima (RSD):**
+            1. Otvorite aplikaciju svoje banke (**mBanking**) i izaberite **IPS skeniraj / Plati**.
+            2. Skenirajte QR kod levo i potvrdite uplatu u dinarima.
+            3. Unesite dobijeni **kod pristupa** ispod i kliknite **Potvrdi kod pristupa** (ili za pomoć kontaktirajte **063/252-441** / **draganipriroda@gmail.com**).
+            """)
+            col_kod1, col_kod2 = st.columns([2, 1])
+            with col_kod1:
+                uneseni_kod = st.text_input(
+                    "Kod pristupa:",
+                    placeholder="Unesite kod pristupa...",
+                    key="kod_pristupa_input"
+                )
+            with col_kod2:
+                st.write("")
+                st.write("")
+                potvrdi_kod_btn = st.button("🔓 Potvrdi kod pristupa", use_container_width=True)
+
+            if potvrdi_kod_btn:
+                validni_kodovi = dohvati_validne_kodove()
+                if uneseni_kod.strip().upper() in validni_kodovi:
+                    st.session_state["pristup_otkljucan"] = True
+                    st.success("✅ Kod pristupa je ispravan. Analiza i PDF izveštaj su otključani!")
+                else:
+                    st.session_state["pristup_otkljucan"] = False
+                    st.error("❌ Neispravan kod pristupa. Proverite kod ili izvršite uplatu preko IPS QR koda.")
+
+        if st.session_state["pristup_otkljucan"]:
+            st.info("🔓 Pristup je aktivan za ovu sesiju.")
+
     col_btn1, col_btn2, col_btn3 = st.columns([1, 2, 1])
     with col_btn2:
         analiziraj_btn = st.button("🚀 POKRENI KOMPLETNU ANALIZU ZDRAVLJA", type="primary", use_container_width=True)
 
     if analiziraj_btn:
-        if not uneseni_parametri:
+        if not st.session_state["pristup_otkljucan"]:
+            st.error("🔒 Za pokretanje kompletne analize i preuzimanje PDF izveštaja potrebno je da izvršite uplatu preko IPS QR koda i potvrdite ispravan kod pristupa.")
+        elif not uneseni_parametri:
             st.error("❌ Molimo vas da učitate nalaz ili unesete bar jedan laboratorijski parametar veći od 0.")
         else:
             with st.spinner("Analiziram rezultate, računam zdravstvene indekse i pripremam plan akcije..."):
@@ -235,7 +292,6 @@ with rezim_tabs[0]:
             m2.metric("U referentnim granicama", len(rezultat["svi_rezultati"]) - len(rezultat["odstupanja"]))
             m3.metric("Odstupanja van opsega", len(rezultat["odstupanja"]))
 
-            # Upozorenja na interakcije sa lekovima (ako postoje)
             if rezultat.get("upozorenja_lekovi"):
                 for up in rezultat["upozorenja_lekovi"]:
                     st.markdown(f'<div class="warning-card">⚠️ {up}</div>', unsafe_allow_html=True)
@@ -253,7 +309,6 @@ with rezim_tabs[0]:
             ])
             st.dataframe(df_prikaz, use_container_width=True, hide_index=True)
 
-            # Klinički i zdravstveni indeksi
             if rezultat.get("indeksi"):
                 st.markdown("### 🧮 Izračunati zdravstveni i klinički indeksi")
                 df_indeksi = pd.DataFrame(rezultat["indeksi"])
