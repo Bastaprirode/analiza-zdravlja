@@ -76,17 +76,66 @@ def dohvati_opseg(param: str, pol: str = "Muškarac") -> Optional[Tuple[Optional
 
 
 def _pripremi_sliku_za_ocr(img):
-    """Povećava rezoluciju, kontrast i oštrinu pre OCR-a kako se ne bi gubila decimalna tačka."""
-    from PIL import Image, ImageOps, ImageEnhance, ImageFilter  # type: ignore
+    """Blaga priprema slike (grayscale + autocontrast) bez agresivnog izoštravanja koje kvari slova."""
+    from PIL import Image, ImageOps  # type: ignore
+    img = ImageOps.exif_transpose(img)
     gray = ImageOps.grayscale(img)
     w, h = gray.size
-    if w < 1800:
-        scale = max(2.0, 2200.0 / max(w, 1))
+    if w < 1600:
+        scale = 1800.0 / max(w, 1)
         gray = gray.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
     gray = ImageOps.autocontrast(gray, cutoff=1)
-    gray = ImageEnhance.Contrast(gray).enhance(1.8)
-    gray = gray.filter(ImageFilter.SHARPEN)
     return gray
+
+
+def _izvuci_redove_sa_koordinatama(img) -> List[str]:
+    """
+    Koristi pytesseract image_to_data da rekonstruiše redove po Y-koordinati (sa tolerancijom nagiba papira),
+    što sprečava mešanje susednih redova na fotografijama sa telefona.
+    """
+    import pytesseract  # type: ignore
+    data = pytesseract.image_to_data(img, lang="srp+eng", config="--oem 3 --psm 6", output_type=pytesseract.Output.DICT)
+    n = len(data.get("text", []))
+    reci = []
+    for i in range(n):
+        txt = (data["text"][i] or "").strip()
+        if not txt:
+            continue
+        conf = float(data["conf"][i]) if str(data["conf"][i]).replace("-", "").isdigit() else 0.0
+        if conf < 15 and len(txt) > 1 and not any(c.isdigit() for c in txt):
+            continue
+        x = int(data["left"][i])
+        y = int(data["top"][i])
+        w = int(data["width"][i])
+        h = int(data["height"][i])
+        reci.append({"text": txt, "x": x, "y": y, "yc": y + h / 2.0, "h": h, "w": w})
+
+    if not reci:
+        return []
+
+    # Sortiramo po vertikalnom centru (yc), zatim po X
+    reci.sort(key=lambda r: (r["yc"], r["x"]))
+    prosecna_visina = sum(r["h"] for r in reci) / max(len(reci), 1)
+    prag_y = max(10.0, prosecna_visina * 0.62)
+
+    redovi_reci: List[List[Dict[str, Any]]] = []
+    for r in reci:
+        smesten = False
+        for red in redovi_reci:
+            yc_reda = sum(item["yc"] for item in red) / len(red)
+            if abs(r["yc"] - yc_reda) <= prag_y:
+                red.append(r)
+                smesten = True
+                break
+        if not smesten:
+            redovi_reci.append([r])
+
+    redovi_reci.sort(key=lambda red: sum(item["yc"] for item in red) / len(red))
+    linije_out: List[str] = []
+    for red in redovi_reci:
+        red.sort(key=lambda item: item["x"])
+        linije_out.append(" ".join(item["text"] for item in red))
+    return linije_out
 
 
 def ekstraktuj_tekst_iz_fajla(file_bytes: bytes, filename: str) -> str:
@@ -101,13 +150,28 @@ def ekstraktuj_tekst_iz_fajla(file_bytes: bytes, filename: str) -> str:
         except Exception:
             pass
     try:
-        from PIL import Image  # type: ignore
+        from PIL import Image, ImageOps  # type: ignore
         import pytesseract  # type: ignore
-        img = Image.open(io.BytesIO(file_bytes))
+        img = ImageOps.exif_transpose(Image.open(io.BytesIO(file_bytes)))
+
+        # Prolaz 1: rekonstrukcija redova po Y-koordinatama na blago obrađenoj slici
         pripremljena = _pripremi_sliku_za_ocr(img)
-        tekst = pytesseract.image_to_string(pripremljena, lang="srp+eng", config="--oem 3 --psm 6")
-        if tekst and tekst.strip():
-            return tekst
+        redovi_1 = _izvuci_redove_sa_koordinatama(pripremljena)
+
+        # Prolaz 2: rekonstrukcija redova na originalnoj slici (čuva sitne detalje ako kontrast nešto obriše)
+        redovi_2 = _izvuci_redove_sa_koordinatama(img)
+
+        kombinovano = []
+        if redovi_1:
+            kombinovano.append("=== OCR_PASS_1 ===")
+            kombinovano.extend(redovi_1)
+        if redovi_2:
+            kombinovano.append("=== OCR_PASS_2 ===")
+            kombinovano.extend(redovi_2)
+
+        if kombinovano:
+            return "\n".join(kombinovano)
+
         tekst_fallback = pytesseract.image_to_string(img, lang="srp+eng")
         if tekst_fallback and tekst_fallback.strip():
             return tekst_fallback
@@ -239,18 +303,14 @@ def _je_fizioloski_validno(kanon_param: str, val: float) -> bool:
 
 def _izvuci_rezultat_iz_linije(ostatak: str) -> Optional[Tuple[float, str]]:
     """Izvlači kolonu 'Rezultat' (prvi validan broj posle naziva parametra, pre referentnog opsega)."""
-    # Uklanjamo datume oblika 25.09.2026 ili 09.09.1994 da se nikad ne uhvate kao rezultat
     ociscen = re.sub(r"\b\d{1,2}\.\d{1,2}\.\d{2,4}\.?\b", " ", ostatak)
-    # Uklanjamo eksponente u jedinicama (npr. 10^9/L, 10^12/L)
     ociscen = re.sub(r"\b10\s*\^\s*\d+\s*/\s*[lL]\b", " ", ociscen)
-    # Ako postoji referentni opseg oblika "20.0 - 46.0" ili "4.0-10.0" ili "< 6.0", uzimamo deo PRE njega
     m_ref = re.search(r"(?:\b\d+(?:[.,]\d+)?\s*[-–]\s*\d+(?:[.,]\d+)?\b|<\s*\d+(?:[.,]\d+)?)", ociscen)
     if m_ref and m_ref.start() > 0:
         prefiks = ociscen[:m_ref.start()].strip()
         if prefiks:
             ociscen = prefiks
 
-    # Ako linija sadrži tekstualni kvalitativni rezultat ("Neg", "Negativan", "Pozitivan"), nema numeričkog rezultata
     if re.search(r"\b(neg|negativan|pozitivan|poz)\b", ociscen, flags=re.IGNORECASE):
         return None
 
@@ -266,26 +326,38 @@ def _izvuci_rezultat_iz_linije(ostatak: str) -> Optional[Tuple[float, str]]:
 
 
 def _normalizuj_liniju_za_naziv(lin: str) -> str:
-    """Normalizuje dijakritike i višak razmaka radi lakšeg OCR uparivanja."""
+    """Normalizuje dijakritike i OCR zamene slova radi pouzdanog uparivanja."""
     s = lin.lower()
-    repl = {
-        "č": "c", "ć": "c", "ž": "z", "š": "s", "đ": "dj",
-        "0": "o",
-    }
+    repl = {"č": "c", "ć": "c", "ž": "z", "š": "s", "đ": "dj"}
     for k, v in repl.items():
-        if k == "0":
-            # '0' menjamo u 'o' samo unutar slova
-            import re as _re
-            s = _re.sub(r"(?<=[a-z])0(?=[a-z])", "o", s)
-        else:
-            s = s.replace(k, v)
+        s = s.replace(k, v)
+    s = re.sub(r"(?<=[a-z])0(?=[a-z])", "o", s)
     return s
+
+
+def _poklopi_naziv_fuzzy(tekst_naziva: str, kandidat_alias: str) -> bool:
+    """Proverava tačno ili približno (fuzzy) poklapanje naziva parametra na OCR tekstu."""
+    from difflib import SequenceMatcher
+    t = _normalizuj_liniju_za_naziv(tekst_naziva).strip()
+    a = _normalizuj_liniju_za_naziv(kandidat_alias).strip()
+    if not t or not a:
+        return False
+    if a in t:
+        return True
+    # Poredimo i samo slovni deo (bez % i #) sa pragom 0.78 za duže reči (>= 5 slova)
+    t_alpha = re.sub(r"[^a-z\s.]", "", t).strip()
+    a_alpha = re.sub(r"[^a-z\s.]", "", a).strip()
+    if len(a_alpha) >= 5 and len(t_alpha) >= 4:
+        ratio = SequenceMatcher(None, t_alpha, a_alpha).ratio()
+        if ratio >= 0.78:
+            return True
+    return False
 
 
 def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
     """
-    Parsira parove naziv-vrednost iz teksta sa praćenjem aktivne sekcije
-    (Hematologija, Biohemija, Hemijski pregled urina, Sediment urina) i korekcijom decimala.
+    Parsira parove naziv-vrednost iz teksta sa praćenjem aktivne sekcije,
+    fuzzy prepoznavanjem naziva i korekcijom decimala.
     """
     rezultati: Dict[str, float] = {}
     if not tekst:
@@ -310,8 +382,8 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
             ("Hemoglobin", "Hemoglobin"),
             ("Hematokrit", "Hematokrit"),
             ("MCV", "MCV"),
-            ("MCH", "MCH"),
             ("MCHC", "MCHC"),
+            ("MCH", "MCH"),
             ("Trombociti", "Trombociti"),
             ("MPV", "MPV"),
         ],
@@ -350,18 +422,25 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
         ],
     }
 
-    svi_nazivi_lower = {
-        _normalizuj_liniju_za_naziv(alias)
-        for lista in sekcijski_kandidati.values()
-        for alias, _ in lista
-    } | {"ketoni", "aceton", "nitriti", "leukocitna esteraza", "glukoza", "hemoglobin"}
+    # Mapa leukocitarne formule bez oznake (% ili #) za slučaj da OCR proguta znak % ili #
+    leuko_bez_znaka = {
+        "neutrofili": ("Neutrofili %", "Neutrofili #"),
+        "limfociti": ("Limfociti %", "Limfociti #"),
+        "monociti": ("Monociti %", "Monociti #"),
+        "eozinofili": ("Eozinofili %", "Eozinofili #"),
+        "bazofili": ("Bazofili %", "Bazofili #"),
+    }
 
     linije = [l.strip() for l in tekst.splitlines() if l.strip()]
-    for i, lin in enumerate(linije):
-        lin_low = lin.lower()
+    for lin in linije:
         lin_norm = _normalizuj_liniju_za_naziv(lin)
 
-        # Ignorišemo zaglavlja i potpisne linije izveštaja (npr. "Mr ph Todorović Sandra", "Pr. datum: 25.09.2026")
+        # Reset sekcije na početku novog prolaza
+        if "=== ocr_pass_" in lin_norm or lin.startswith("--- "):
+            aktivna_sekcija = "Hematologija"
+            continue
+
+        # Ignorišemo zaglavlja i potpisne linije izveštaja
         if any(skip in lin_norm for skip in [
             "mr ph", "biohemicar", "pr. datum", "vreme verifikacije",
             "licni broj", "lbo:", "dnevni br", "ext. id", "odeljenje:",
@@ -369,7 +448,7 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
         ]):
             continue
 
-        # Detekcija promene sekcije na LIS izveštaju (tolerantno na sitne OCR greške)
+        # Detekcija promene sekcije na LIS izveštaju
         if "sediment" in lin_norm:
             aktivna_sekcija = "Sediment urina"
             continue
@@ -383,47 +462,67 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
             aktivna_sekcija = "Hematologija"
             continue
 
-        # Ako linija ima referentni opseg pH urina (4.7 - 7.8), odmah znamo da je u pitanju Hemijski pregled urina
-        if re.search(r"4[.,]7\s*[-–]\s*7[.,]8", lin_norm) and aktivna_sekcija != "Hemijski pregled urina":
+        # Prepoznavanje sekcije i na osnovu karakterističnog referentnog raspona u liniji
+        if re.search(r"4[.,]7\s*[-–]\s*7[.,]8", lin_norm):
             aktivna_sekcija = "Hemijski pregled urina"
+        elif re.search(r"1[.,]003\s*[-–]\s*1[.,]04", lin_norm):
+            aktivna_sekcija = "Hemijski pregled urina"
+        elif re.search(r"0\s*[-–]\s*28\b", lin_norm):
+            aktivna_sekcija = "Sediment urina"
+
+        # Odvajamo levi tekstualni deo (naziv parametra, pre prvog broja rezultata) radi fuzzy provere
+        m_prvi_broj = re.search(r"\b\d+(?:[.,]\d+)?\b", lin)
+        levo_od_broja = lin[:m_prvi_broj.start()].strip() if m_prvi_broj else lin
+        # Uklanjamo početni prefiks kolone ("K ", "S ", "U ")
+        levo_bez_prefiksa = re.sub(r"^[ksuKSU]\s+", "", levo_od_broja).strip()
+        ostatak_posle_naziva = lin[m_prvi_broj.start():] if m_prvi_broj else ""
 
         kandidati = list(sekcijski_kandidati.get(aktivna_sekcija, []))
         if aktivna_sekcija in ("Hematologija", "Biohemija"):
             druga = "Biohemija" if aktivna_sekcija == "Hematologija" else "Hematologija"
             kandidati.extend(sekcijski_kandidati[druga])
 
-        for alias, kanon in kandidati:
-            a_norm = _normalizuj_liniju_za_naziv(alias)
-            if kanon == "Urin pH":
-                # pH može biti zapisano kao "ph", "p.h" ili "p h"
-                m_ph = re.search(r"(?<![a-z])p\.?\s*h(?![a-z])", lin_norm)
-                if not m_ph:
+        pronadjen_kanon: Optional[str] = None
+
+        # 1) Posebna provera za leukocitarnu formulu (% vs #) čak i kad OCR proguta % ili #
+        levo_alpha = re.sub(r"[^a-z]", "", _normalizuj_liniju_za_naziv(levo_bez_prefiksa))
+        for baza_naziv, (kanon_pct, kanon_hash) in leuko_bez_znaka.items():
+            from difflib import SequenceMatcher
+            if baza_naziv in levo_alpha or SequenceMatcher(None, levo_alpha, baza_naziv).ratio() >= 0.80:
+                if "%" in levo_bez_prefiksa or "%" in lin:
+                    pronadjen_kanon = kanon_pct
+                elif "#" in levo_bez_prefiksa or "10^9" in lin_norm or "109" in lin_norm:
+                    pronadjen_kanon = kanon_hash
+                else:
+                    # Ako nema ni % ni #, prvo ide % (ako još nije upisan), a drugi put #
+                    pronadjen_kanon = kanon_pct if kanon_pct not in rezultati else kanon_hash
+                break
+
+        # 2) Standardno + fuzzy prepoznavanje ostalih parametara u aktivnoj sekciji
+        if pronadjen_kanon is None:
+            for alias, kanon in kandidati:
+                if kanon in ("Neutrofili %", "Limfociti %", "Monociti %", "Eozinofili %", "Bazofili %",
+                             "Neutrofili #", "Limfociti #", "Monociti #", "Eozinofili #", "Bazofili #"):
                     continue
-                ostatak = lin[m_ph.end():]
-            else:
-                if not re.search(rf"(?<![a-z0-9]){re.escape(a_norm)}(?![a-z0-9])", lin_norm):
+                if kanon == "Urin pH":
+                    m_ph = re.search(r"(?<![a-z])p\.?\s*h(?![a-z])", _normalizuj_liniju_za_naziv(levo_bez_prefiksa))
+                    if m_ph:
+                        pronadjen_kanon = "Urin pH"
+                        break
                     continue
-                idx = lin_norm.find(a_norm)
-                ostatak = lin[idx + len(alias):]
+                if _poklopi_naziv_fuzzy(levo_bez_prefiksa, alias):
+                    pronadjen_kanon = kanon
+                    break
 
-            pronadjen = _izvuci_rezultat_iz_linije(ostatak)
-
-            # Sledeći red koristimo SAMO ako u ovom redu nema "Neg/Negativan" i sledeći red nije novi parametar
-            if (
-                pronadjen is None
-                and not re.search(r"\b(neg|negativan|pozitivan|poz|\+-)\b", ostatak, flags=re.IGNORECASE)
-                and i + 1 < len(linije)
-            ):
-                next_norm = _normalizuj_liniju_za_naziv(linije[i + 1])
-                if not any(n in next_norm for n in svi_nazivi_lower):
-                    pronadjen = _izvuci_rezultat_iz_linije(linije[i + 1])
-
-            if pronadjen is not None:
-                raw_val, tok = pronadjen
-                korigovana_val = round(_koriguj_izgubljenu_decimalnu_tacku(kanon, raw_val, tok), 2)
-                if _je_fizioloski_validno(kanon, korigovana_val):
-                    rezultati[kanon] = korigovana_val
-            break
+        if pronadjen_kanon is not None and ostatak_posle_naziva:
+            pronadjen_broj = _izvuci_rezultat_iz_linije(ostatak_posle_naziva)
+            if pronadjen_broj is not None:
+                raw_val, tok = pronadjen_broj
+                korigovana_val = round(_koriguj_izgubljenu_decimalnu_tacku(pronadjen_kanon, raw_val, tok), 2)
+                if _je_fizioloski_validno(pronadjen_kanon, korigovana_val):
+                    # Ako parametar još nije upisan, upisujemo ga odmah (Prolaz 1 ima prioritet)
+                    if pronadjen_kanon not in rezultati:
+                        rezultati[pronadjen_kanon] = korigovana_val
 
     return rezultati
 
