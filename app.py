@@ -211,7 +211,7 @@ with rezim_tabs[0]:
                 prepoznati = {}
                 for k_raw, v_raw in sirovi_parsirani.items():
                     kanon_k = normalizuj_naziv_parametra(k_raw)
-                    prepoznati[kanon_k] = float(v_raw)
+                    prepoznati[kanon_k] = round(float(v_raw), 2)
 
                 st.session_state["ocr_vrednosti"].clear()
                 st.session_state["ocr_vrednosti"].update(prepoznati)
@@ -219,7 +219,7 @@ with rezim_tabs[0]:
                     if k_state.startswith("param_"):
                         del st.session_state[k_state]
                 for p_naziv, p_val in prepoznati.items():
-                    st.session_state[f"param_{p_naziv}"] = float(p_val)
+                    st.session_state[f"param_{p_naziv}"] = round(float(p_val), 2)
 
                 if prepoznati:
                     st.success(f"✅ Uspešno prepoznato i usklađeno **{len(prepoznati)}** parametara prema LIS nazivima!")
@@ -269,7 +269,7 @@ with rezim_tabs[0]:
                         max_value=100000.0,
                         value=default_val,
                         step=0.01,
-                        format="%.3f" if param in ("Bazofili #", "Specificna tezina urina") else "%.2f",
+                        format="%.2f",
                         key=f"param_{param}",
                     )
                     if val > 0.0:

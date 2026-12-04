@@ -120,35 +120,31 @@ def _koriguj_izgubljenu_decimalnu_tacku(kanon_param: str, val: float, izvorni_to
     """
     Ako je OCR na fotografiji progutao decimalnu tačku (npr. '215' umesto '21.5' za Limfociti %,
     '95' umesto '9.5' za Leukociti, '103' umesto '1.03' za Specifičnu težinu urina),
-    proverava da li token već ima tačku/zarez; ako nema, vraća vrednost u realan LIS opseg.
+    vraća vrednost u realan LIS opseg i zaokružuje na najviše 2 decimale.
     """
     if "." in izvorni_token or "," in izvorni_token:
-        return val
+        return round(val, 2)
 
     lis_info = dohvati_lis_opseg(kanon_param)
     if not lis_info:
-        return val
+        return round(val, 2)
     min_v, max_v, _, _, _ = lis_info
 
-    # Posebni parametri sa preciznim formatom na LIS nalazu:
     if kanon_param == "Specificna tezina urina":
-        # Na nalazu je uvek 1.003 - 1.040; ako OCR pročita 103 ili 1030 -> 1.03 / 1.030
         if 100 <= val <= 106:
-            return round(val / 100.0, 3)
+            return round(val / 100.0, 2)
         if 1000 <= val <= 1060:
-            return round(val / 1000.0, 3)
-        return val
+            return round(val / 1000.0, 2)
+        return round(val, 2)
 
     if kanon_param == "Bazofili #":
-        # Format 0.000 - 0.200; ako OCR pročita 0060 ili 60 -> 0.060
         if val >= 1.0:
             for div in (1000.0, 100.0, 10.0):
-                cand = round(val / div, 3)
+                cand = round(val / div, 2)
                 if 0.0 <= cand <= 0.5:
                     return cand
-        return val
+        return round(val, 2)
 
-    # Parametri koji su po prirodi celi brojevi na LIS nalazu (ne delimo ih ako su u realnim granicama):
     celobrojni_parametri = {
         "Hemoglobin",
         "MCHC",
@@ -170,33 +166,93 @@ def _koriguj_izgubljenu_decimalnu_tacku(kanon_param: str, val: float, izvorni_to
         "Kristali Ca oksalata",
     }
     if kanon_param in celobrojni_parametri:
-        return val
+        return round(val, 2)
 
-    # Ako je vrednost već u referentnom opsegu (ili blizu njega), ne diramo je
     gornja = max_v if max_v is not None else 10.0
     donja = min_v if min_v is not None else 0.0
     if donja * 0.5 <= val <= gornja * 1.35:
-        return val
+        return round(val, 2)
 
-    # Ako je očigledno 10x ili 100x veće zbog izgubljene decimalne tačke (npr. 215 -> 21.5, 672 -> 67.2, 36 -> 0.36, 06 -> 0.6)
     for div in (10.0, 100.0):
-        cand = round(val / div, 3)
+        cand = round(val / div, 2)
         if donja * 0.4 <= cand <= gornja * 1.4:
             return cand
 
-    return val
+    return round(val, 2)
+
+
+def _je_fizioloski_validno(kanon_param: str, val: float) -> bool:
+    """Proverava da li je očitana vrednost uopšte moguća za dati parametar (sprečava datume poput 25.09 za pH)."""
+    if val <= 0.0:
+        return False
+    granice_razuma = {
+        "Leukociti": (0.5, 100.0),
+        "Neutrofili %": (1.0, 99.0),
+        "Limfociti %": (1.0, 99.0),
+        "Monociti %": (0.1, 50.0),
+        "Eozinofili %": (0.01, 50.0),
+        "Bazofili %": (0.01, 20.0),
+        "Neutrofili #": (0.05, 80.0),
+        "Limfociti #": (0.05, 50.0),
+        "Monociti #": (0.01, 15.0),
+        "Eozinofili #": (0.01, 15.0),
+        "Bazofili #": (0.01, 5.0),
+        "Eritrociti": (1.0, 10.0),
+        "Hemoglobin": (30.0, 250.0),
+        "Hematokrit": (0.10, 0.80),
+        "MCV": (40.0, 150.0),
+        "MCH": (10.0, 50.0),
+        "MCHC": (200.0, 450.0),
+        "Trombociti": (10.0, 1500.0),
+        "MPV": (3.0, 20.0),
+        "Glukoza": (1.0, 50.0),
+        "Urea": (0.5, 60.0),
+        "Kreatinin": (10.0, 1500.0),
+        "Mokracna kiselina": (30.0, 1200.0),
+        "Bilirubin ukupni": (0.5, 500.0),
+        "Ukupni proteini": (20.0, 130.0),
+        "Albumin": (10.0, 80.0),
+        "Natrijum": (100.0, 180.0),
+        "Kalijum": (1.5, 9.0),
+        "Hloridi": (60.0, 140.0),
+        "Gvozdje": (1.0, 80.0),
+        "AST": (1.0, 2000.0),
+        "ALT": (1.0, 2000.0),
+        "LDH": (20.0, 3000.0),
+        "CRP": (0.01, 500.0),
+        "Urin pH": (4.0, 9.5),
+        "Specificna tezina urina": (1.000, 1.050),
+        "Urobilinogen": (0.01, 200.0),
+        "Askorbinska kiselina u urinu": (0.01, 100.0),
+        "Sediment Eritrociti": (0.0, 500.0),
+        "Sediment Leukociti": (0.0, 500.0),
+        "Skvamozne ep. celije": (0.0, 500.0),
+        "Sluz": (0.0, 500.0),
+        "Bakterije": (0.0, 500.0),
+        "Kristali Ca oksalata": (0.0, 500.0),
+    }
+    if kanon_param in granice_razuma:
+        lo, hi = granice_razuma[kanon_param]
+        return lo <= val <= hi
+    return True
 
 
 def _izvuci_rezultat_iz_linije(ostatak: str) -> Optional[Tuple[float, str]]:
     """Izvlači kolonu 'Rezultat' (prvi validan broj posle naziva parametra, pre referentnog opsega)."""
-    # Uklanjamo eksponente u jedinicama (npr. 10^9/L, 10^12/L) ako bi se pojavili
-    ociscen = re.sub(r"\b10\s*\^\s*\d+\s*/\s*[lL]\b", " ", ostatak)
-    # Ako postoji referentni opseg oblika "20.0 - 46.0" ili "4.0-10.0", uzimamo deo PRE njega
-    m_ref = re.search(r"\b\d+(?:[.,]\d+)?\s*[-–]\s*\d+(?:[.,]\d+)?\b", ociscen)
+    # Uklanjamo datume oblika 25.09.2026 ili 09.09.1994 da se nikad ne uhvate kao rezultat
+    ociscen = re.sub(r"\b\d{1,2}\.\d{1,2}\.\d{2,4}\.?\b", " ", ostatak)
+    # Uklanjamo eksponente u jedinicama (npr. 10^9/L, 10^12/L)
+    ociscen = re.sub(r"\b10\s*\^\s*\d+\s*/\s*[lL]\b", " ", ociscen)
+    # Ako postoji referentni opseg oblika "20.0 - 46.0" ili "4.0-10.0" ili "< 6.0", uzimamo deo PRE njega
+    m_ref = re.search(r"(?:\b\d+(?:[.,]\d+)?\s*[-–]\s*\d+(?:[.,]\d+)?\b|<\s*\d+(?:[.,]\d+)?)", ociscen)
     if m_ref and m_ref.start() > 0:
         prefiks = ociscen[:m_ref.start()].strip()
         if prefiks:
             ociscen = prefiks
+
+    # Ako linija sadrži tekstualni kvalitativni rezultat ("Neg", "Negativan", "Pozitivan"), nema numeričkog rezultata
+    if re.search(r"\b(neg|negativan|pozitivan|poz)\b", ociscen, flags=re.IGNORECASE):
+        return None
 
     tokeni = re.findall(r"(?<![a-zA-Z0-9_])[-+]?\d+[.,]\d+|(?<![a-zA-Z0-9_])[-+]?\d+(?![a-zA-Z0-9_])", ociscen)
     for tok in tokeni:
@@ -220,7 +276,6 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
 
     aktivna_sekcija = "Hematologija"
 
-    # Mapiranje naziva po sekcijama da se ne pomešaju npr. Eritrociti/Leukociti u krvi i u sedimentu urina
     sekcijski_kandidati: Dict[str, List[Tuple[str, str]]] = {
         "Hematologija": [
             ("Leukociti", "Leukociti"),
@@ -282,9 +337,24 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
         ],
     }
 
+    # Svi poznati nazivi parametara (da znamo da sledeći red pripada drugom parametru)
+    svi_nazivi_lower = {
+        alias.lower()
+        for lista in sekcijski_kandidati.values()
+        for alias, _ in lista
+    } | {"ketoni", "aceton", "nitriti", "leukocitna esteraza"}
+
     linije = [l.strip() for l in tekst.splitlines() if l.strip()]
     for i, lin in enumerate(linije):
         lin_low = lin.lower()
+
+        # Ignorišemo zaglavlja i potpisne linije izveštaja (npr. "Mr ph Todorović Sandra", "Pr. datum: 25.09.2026")
+        if any(skip in lin_low for skip in [
+            "mr ph", "biohemičar", "biohemicar", "pr. datum", "vreme verifikacije",
+            "lični broj", "licni broj", "lbo:", "dnevni br", "ext. id", "odeljenje:",
+            "uputna dijagnoza", "lekar:", "izveštaj laboratorijskih", "izvestaj laboratorijskih"
+        ]):
+            continue
 
         # Detekcija promene sekcije na LIS izveštaju
         if "sediment urina" in lin_low:
@@ -300,13 +370,12 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
             aktivna_sekcija = "Hematologija"
             continue
 
-        # Redosled pretrage: prvo aktivna sekcija, pa ostale sekcije (osim ako je reč o preklapajućim imenima)
-        kandidati = sekcijski_kandidati.get(aktivna_sekcija, [])
-        for sek_naziv, lista_k in sekcijski_kandidati.items():
-            if sek_naziv != aktivna_sekcija:
-                for alias, kanon in lista_k:
-                    if kanon not in ("Eritrociti", "Leukociti", "Sediment Eritrociti", "Sediment Leukociti", "Glukoza", "Proteini u urinu", "Bilirubin u urinu"):
-                        kandidati = kandidati + [(alias, kanon)]
+        # Pretražujemo isključivo parametre iz aktivne sekcije + jedinstvene parametre iz Hematologije/Biohemije
+        # (nikada kvalitativne urinarne parametre u drugim sekcijama i nikada pH van Hemijskog pregleda urina!)
+        kandidati = list(sekcijski_kandidati.get(aktivna_sekcija, []))
+        if aktivna_sekcija in ("Hematologija", "Biohemija"):
+            druga = "Biohemija" if aktivna_sekcija == "Hematologija" else "Hematologija"
+            kandidati.extend(sekcijski_kandidati[druga])
 
         for alias, kanon in kandidati:
             a_low = alias.lower()
@@ -314,12 +383,22 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
                 idx = lin_low.find(a_low)
                 ostatak = lin[idx + len(alias):]
                 pronadjen = _izvuci_rezultat_iz_linije(ostatak)
-                if pronadjen is None and i + 1 < len(linije):
-                    pronadjen = _izvuci_rezultat_iz_linije(linije[i + 1])
+
+                # Sledeći red koristimo SAMO ako u ovom redu nema "Neg/Negativan" i sledeći red nije novi parametar
+                if (
+                    pronadjen is None
+                    and not re.search(r"\b(neg|negativan|pozitivan|poz|\+-)\b", ostatak, flags=re.IGNORECASE)
+                    and i + 1 < len(linije)
+                ):
+                    next_low = linije[i + 1].lower()
+                    if not any(n in next_low for n in svi_nazivi_lower):
+                        pronadjen = _izvuci_rezultat_iz_linije(linije[i + 1])
+
                 if pronadjen is not None:
                     raw_val, tok = pronadjen
-                    korigovana_val = _koriguj_izgubljenu_decimalnu_tacku(kanon, raw_val, tok)
-                    rezultati[kanon] = float(korigovana_val)
+                    korigovana_val = round(_koriguj_izgubljenu_decimalnu_tacku(kanon, raw_val, tok), 2)
+                    if _je_fizioloski_validno(kanon, korigovana_val):
+                        rezultati[kanon] = korigovana_val
                 break
 
     return rezultati
@@ -348,7 +427,7 @@ def analiziraj_nalaz(
         stavka = {
             "parametar": kanon,
             "kategorija": kat,
-            "vrednost": float(val),
+            "vrednost": round(float(val), 2),
             "jedinica": jed,
             "referentni_opseg": ref_str,
             "min": min_v,
@@ -482,7 +561,7 @@ def uporedi_dva_nalaza(
     for k in zajednicki:
         v1 = float(p_stari[k])
         v2 = float(p_novi[k])
-        razlika = round(v2 - v1, 3)
+        razlika = round(v2 - v1, 2)
         promena_pct = f"{round(((v2 - v1) / v1) * 100, 1)}%" if v1 != 0 else "-"
         lis_info = dohvati_lis_opseg(k)
         redovi.append({
