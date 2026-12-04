@@ -730,6 +730,259 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
     return rezultati
 
 
+def _dohvati_gemini_api_key() -> str:
+    key = os.getenv("GEMINI_API_KEY", "").strip()
+    if key:
+        return key
+    try:
+        import streamlit as st  # type: ignore
+        if "GEMINI_API_KEY" in st.secrets:
+            return str(st.secrets["GEMINI_API_KEY"]).strip()
+    except Exception:
+        pass
+    return ""
+
+
+def _pronadji_ttf_font() -> Optional[str]:
+    kandidati = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+        "C:/Windows/Fonts/arial.ttf",
+        "C:/Windows/Fonts/DejaVuSans.ttf",
+    ]
+    for p in kandidati:
+        if os.path.exists(p):
+            return p
+    return None
+
+
+def kreiraj_ocitan_pdf_iz_fajlova(
+    fajlovi: List[Tuple[bytes, str]],
+) -> Tuple[bytes, str]:
+    api_key = _dohvati_gemini_api_key()
+    delovi_teksta: List[str] = []
+
+    for idx, (fb, fname) in enumerate(fajlovi, start=1):
+        fname_low = (fname or "").lower()
+        strana_txt = ""
+
+        if api_key:
+            try:
+                import json
+                from PIL import Image, ImageOps, ImageEnhance  # type: ignore
+                from google import genai  # type: ignore
+                from google.genai import types  # type: ignore
+                from pydantic import BaseModel, Field  # type: ignore
+
+                class StavkaOCR(BaseModel):
+                    sekcija: str = Field(description="Hematologija, Biohemija, Hemijski pregled urina, Sediment urina ili Zaglavlje")
+                    oznaka: str = Field(default="", description="K, S, U ili prazno")
+                    parametar: str = Field(description="Naziv parametra sa slike, uključujući % ili # ako postoji")
+                    rezultat: str = Field(description="Vrednost rezultata bez oznaka L ili H")
+                    flag: str = Field(default="", description="L, H ili prazno")
+                    referenca: str = Field(default="", description="Referentni opseg sa slike")
+                    jedinica: str = Field(default="", description="Jedinica mere")
+
+                class RezultatStraneOCR(BaseModel):
+                    stavke: List[StavkaOCR]
+
+                sadrzaj: List[Any] = []
+                if fname_low.endswith(".pdf"):
+                    try:
+                        import pypdf  # type: ignore
+                        reader = pypdf.PdfReader(io.BytesIO(fb))
+                        p_txt = "\n".join((p.extract_text() or "") for p in reader.pages).strip()
+                        if p_txt:
+                            sadrzaj.append(f"Tekst PDF strane {idx}:\n{p_txt}")
+                    except Exception:
+                        pass
+
+                if not sadrzaj:
+                    img = ImageOps.exif_transpose(Image.open(io.BytesIO(fb)))
+                    if img.mode not in ("RGB", "L"):
+                        img = img.convert("RGB")
+                    img = ImageEnhance.Contrast(img).enhance(1.18)
+                    sadrzaj.append(img)
+
+                prompt = """
+Očitaj sve stavke sa ovog laboratorijskog nalaza redom odozgo nadole.
+Pravila:
+- Oznaka na levoj margini ('K', 'S', 'U') ide u 'oznaka'.
+- Sekcija: 'Hematologija', 'Biohemija' (uključujući S: ALT, LDH, CRP na vrhu 2. strane), 'Hemijski pregled urina' ili 'Sediment urina'.
+- Razlikuj '%' i '#' kod leukocitarne formule ('Neutrofili %' vs 'Neutrofili #').
+- Oznaku 'L' ili 'H' desno od rezultata stavi u 'flag', a u 'rezultat' upiši samo vrednost rezultata.
+- Sačuvaj tačne decimale ('0.060', '1.03', '3.7', '18.6', '4.7').
+"""
+                client = genai.Client(api_key=api_key)
+                resp = client.models.generate_content(
+                    model="gemini-2.5-flash",
+                    contents=[*sadrzaj, prompt],
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        response_schema=RezultatStraneOCR,
+                        temperature=0.0,
+                    ),
+                )
+                data_obj = json.loads(resp.text)
+                linije: List[str] = []
+                zadnja_sek = ""
+                for st_row in data_obj.get("stavke", []):
+                    sek = (st_row.get("sekcija") or "").strip()
+                    if sek and sek != zadnja_sek and sek != "Zaglavlje":
+                        linije.append(f"[{sek}]")
+                        zadnja_sek = sek
+                    ozn = (st_row.get("oznaka") or "").strip()
+                    par = (st_row.get("parametar") or "").strip()
+                    rez = (st_row.get("rezultat") or "").strip()
+                    flg = (st_row.get("flag") or "").strip()
+                    ref_o = (st_row.get("referenca") or "").strip()
+                    jed_o = (st_row.get("jedinica") or "").strip()
+                    if par and rez:
+                        komadi = [x for x in [ozn, par, "=", rez, flg, f"(Ref: {ref_o})" if ref_o else "", jed_o] if x]
+                        linije.append(" ".join(komadi))
+                strana_txt = "\n".join(linije).strip()
+            except Exception:
+                strana_txt = ""
+
+        if not strana_txt:
+            strana_txt = ekstraktuj_tekst_iz_fajla(fb, fname)
+
+        delovi_teksta.append(f"--- STRANA {idx}: {fname} ---\n{strana_txt}")
+
+    ocitani_tekst = "\n\n".join(delovi_teksta).strip()
+
+    pdf_bytes = b""
+    try:
+        from fpdf import FPDF  # type: ignore
+        pdf = FPDF()
+        pdf.set_auto_page_break(auto=True, margin=12)
+        pdf.add_page()
+        ttf = _pronadji_ttf_font()
+        if ttf:
+            pdf.add_font("SrpskiFont", "", ttf, uni=True)
+            pdf.set_font("SrpskiFont", size=11)
+            pdf.cell(0, 8, "OCITAN LABORATORIJSKI NALAZ (OCR PDF)", ln=True)
+            pdf.ln(2)
+            pdf.set_font("SrpskiFont", size=9)
+            for l in ocitani_tekst.splitlines():
+                pdf.multi_cell(0, 5, l)
+        else:
+            pdf.set_font("Helvetica", size=11)
+            pdf.cell(0, 8, "OCITAN LABORATORIJSKI NALAZ (OCR PDF)", ln=True)
+            pdf.ln(2)
+            pdf.set_font("Helvetica", size=9)
+            for l in ocitani_tekst.splitlines():
+                safe_l = l.encode("latin-1", "replace").decode("latin-1")
+                pdf.multi_cell(0, 5, safe_l)
+
+        raw_out = pdf.output(dest="S")
+        if isinstance(raw_out, (bytes, bytearray)):
+            pdf_bytes = bytes(raw_out)
+        else:
+            pdf_bytes = str(raw_out).encode("latin-1", "replace")
+    except Exception:
+        pdf_bytes = b""
+
+    return pdf_bytes, ocitani_tekst
+
+
+def prepoznaj_parametre_iz_ocitanog_pdf(
+    pdf_bytes: bytes,
+    ocr_tekst_pomocni: str = "",
+) -> Tuple[Dict[str, float], Dict[str, str], str]:
+    pdf_tekst = ""
+    if pdf_bytes:
+        try:
+            import pypdf  # type: ignore
+            reader = pypdf.PdfReader(io.BytesIO(pdf_bytes))
+            pdf_tekst = "\n".join((p.extract_text() or "") for p in reader.pages).strip()
+        except Exception:
+            pdf_tekst = ""
+
+    tekst_za_parsiranje = "\n".join([x for x in [pdf_tekst, ocr_tekst_pomocni] if x]).strip()
+    api_key = _dohvati_gemini_api_key()
+
+    if api_key and tekst_za_parsiranje:
+        try:
+            import json
+            from google import genai  # type: ignore
+            from google.genai import types  # type: ignore
+            from pydantic import BaseModel, Field  # type: ignore
+
+            class StavkaMapiranje(BaseModel):
+                kanonski_kljuc: str = Field(description="Tačan LIS ključ ili 'KVALITATIVNI_URIN'")
+                originalni_naziv: str = Field(description="Naziv iz očitanog PDF-a")
+                rezultat_tekst: str = Field(description="Rezultat bez L ili H")
+                numericka_vrednost: Optional[float] = Field(default=None, description="Brojčana vrednost ili null")
+
+            class MapiraniNalazPDF(BaseModel):
+                stavke: List[StavkaMapiranje]
+
+            kljucevi = list(LIS_PARAMETRI_REF.keys())
+            prompt = f"""
+Iz sledećeg teksta očitanog PDF dokumenta laboratorijske analize izdvoji SVAKI parametar i dodeli mu
+tačan ključ iz liste:
+{json.dumps(kljucevi, ensure_ascii=False)}
+
+Pravila:
+- Razlikuj '%' i '#' ('Neutrofili %' vs 'Neutrofili #', 'Limfociti %' vs 'Limfociti #', itd.).
+- Razlikuj krv ('Eritrociti', 'Leukociti') od sedimenta urina ('Sediment Eritrociti', 'Sediment Leukociti').
+- 'pH' u urinu -> 'Urin pH'; 'Specifična težina' -> 'Specificna tezina urina'; 'Mokraćna kiselina' -> 'Mokracna kiselina'; 'Gvožđe' -> 'Gvozdje'.
+- Kvalitativni urin ('Glukoza', 'Ketoni - Aceton', 'Nitriti', 'Hemoglobin', 'Leukocitna esteraza') -> kanonski_kljuc='KVALITATIVNI_URIN'.
+
+TEKST IZ OČITANOG PDF-A:
+{tekst_za_parsiranje}
+"""
+            client = genai.Client(api_key=api_key)
+            resp = client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=MapiraniNalazPDF,
+                    temperature=0.0,
+                ),
+            )
+            parsed = json.loads(resp.text)
+            num_map: Dict[str, float] = {}
+            kval_map: Dict[str, str] = {}
+            log_redovi: List[str] = ["=== OČITANO IZ PDF DOKUMENTA ==="]
+
+            for item in parsed.get("stavke", []):
+                kanon = normalizuj_naziv_parametra(item.get("kanonski_kljuc", ""))
+                orig = (item.get("originalni_naziv") or "").strip()
+                rez_t = (item.get("rezultat_tekst") or "").strip()
+                num_v = item.get("numericka_vrednost")
+
+                log_redovi.append(f"{orig}: {rez_t} -> {kanon} ({num_v})")
+
+                if kanon == "KVALITATIVNI_URIN" or (kanon in ("Proteini u urinu", "Bilirubin u urinu") and num_v is None):
+                    if orig and rez_t:
+                        kval_map[orig] = rez_t
+                    continue
+
+                if kanon in LIS_PARAMETRI_REF and num_v is not None:
+                    dec = 3 if kanon in ("Bazofili #", "Specificna tezina urina") else 2
+                    val_f = round(float(num_v), dec)
+                    if _je_fizioloski_validno(kanon, val_f) and kanon not in num_map:
+                        num_map[kanon] = val_f
+
+            if num_map or kval_map:
+                return num_map, kval_map, "\n".join(log_redovi)
+        except Exception:
+            pass
+
+    pars = parsiraj_parametre_iz_teksta(tekst_za_parsiranje)
+    out_num: Dict[str, float] = {}
+    for k_raw, v_raw in pars.items():
+        kanon_k = normalizuj_naziv_parametra(k_raw)
+        if kanon_k in LIS_PARAMETRI_REF:
+            dec = 3 if kanon_k in ("Bazofili #", "Specificna tezina urina") else 2
+            out_num[kanon_k] = round(float(v_raw), dec)
+    return out_num, {}, tekst_za_parsiranje
+
+
 def analiziraj_nalaz(
     uneseni_parametri: Dict[str, float],
     pol: str = "Muškarac",
