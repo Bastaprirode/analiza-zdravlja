@@ -111,6 +111,13 @@ if "pristup_otkljucan" not in st.session_state:
     st.session_state["pristup_otkljucan"] = False
 
 
+def stilizuj_red_odstupanja(row):
+    status = str(row.get("Status", row.get("Novi status", "")))
+    if status and status != "U referentnom opsegu":
+        return ["background-color: #FFEBEE; color: #B71C1C; font-weight: 700;"] * len(row)
+    return [""] * len(row)
+
+
 def dohvati_validne_kodove() -> set:
     podrazumevani = {"ZDRAVLJE2026"}
     try:
@@ -226,7 +233,8 @@ with rezim_tabs[0]:
                     "Jedinica": info_p[2] if info_p else "",
                     "Status": oceni_lis_vrednost(p_k, p_v),
                 })
-            st.dataframe(pd.DataFrame(ocr_rows), use_container_width=True, hide_index=True)
+            df_ocr = pd.DataFrame(ocr_rows)
+            st.dataframe(df_ocr.style.apply(stilizuj_red_odstupanja, axis=1), use_container_width=True, hide_index=True)
 
         if st.session_state["ocr_sirovi_tekst"]:
             with st.expander("Prikaži očitan sirovi tekst sa nalaza"):
@@ -260,6 +268,13 @@ with rezim_tabs[0]:
                     )
                     if val > 0.0:
                         uneseni_parametri[param] = val
+                        status_polja = oceni_lis_vrednost(param, val)
+                        if status_polja != "U referentnom opsegu":
+                            st.markdown(
+                                f'<div style="color:#C62828; font-weight:700; font-size:0.86rem; margin-top:-0.55rem; margin-bottom:0.45rem;">'
+                                f'🔴 {status_polja}</div>',
+                                unsafe_allow_html=True,
+                            )
 
             if kat_naziv == "Hemijski pregled urina":
                 with st.expander("ℹ️ Kvalitativni parametri hemijskog pregleda urina sa LIS nalaza"):
@@ -355,7 +370,8 @@ with rezim_tabs[0]:
                     "Jedinica": lis_info[2] if lis_info else "",
                     "Status": oceni_lis_vrednost(p_naziv, p_val),
                 })
-            st.dataframe(pd.DataFrame(redovi_prikaza), use_container_width=True, hide_index=True)
+            df_rez = pd.DataFrame(redovi_prikaza)
+            st.dataframe(df_rez.style.apply(stilizuj_red_odstupanja, axis=1), use_container_width=True, hide_index=True)
 
             if rezultat.get("indeksi"):
                 st.markdown("### 🧮 Izračunati zdravstveni i klinički indeksi")
@@ -370,8 +386,10 @@ with rezim_tabs[0]:
                 for dt in rezultat["detaljna_tumacenja"]:
                     with st.container(border=True):
                         st.markdown(
-                            f"#### {dt['parametar']}: **{dt['vrednost']} {dt['jedinica']}** "
-                            f"*(Ref: {dt['referentni_opseg']}) — {dt['smer']}*"
+                            f'<div style="color:#B71C1C; font-weight:700; font-size:1.12rem; margin-bottom:0.4rem;">'
+                            f'🔴 {dt["parametar"]}: {dt["vrednost"]} {dt["jedinica"]} '
+                            f'(Ref: {dt["referentni_opseg"]}) — {dt["smer"]}</div>',
+                            unsafe_allow_html=True,
                         )
                         st.markdown(f"**Šta predstavlja parametar:** {dt['sta_je']}")
                         st.markdown(f"**Šta znači kada je odstupanje u ovom smeru:** {dt['znacenje_smera']}")
@@ -508,7 +526,8 @@ with rezim_tabs[1]:
                 st.warning("Nije pronađeno dovoljno zajedničkih parametara u oba fajla za automatsko poređenje. Proverite čitljivost dokumenata.")
             else:
                 st.success(f"Uspešno upoređeno **{len(tabela_poredjenja)}** zajedničkih parametara!")
-                st.dataframe(pd.DataFrame(tabela_poredjenja), use_container_width=True, hide_index=True)
+                df_cmp = pd.DataFrame(tabela_poredjenja)
+                st.dataframe(df_cmp.style.apply(stilizuj_red_odstupanja, axis=1), use_container_width=True, hide_index=True)
 
 # =========================================================
 # REŽIM 3: VODIČ PO SIMPTOMIMA (BEZ NALAZA)
