@@ -185,11 +185,11 @@ rezim_tabs = st.tabs([
 # REŽIM 1: GLAVNA ANALIZA LABORATORIJSKOG NALAZA (LIS NAZIVI)
 # =========================================================
 with rezim_tabs[0]:
-    with st.expander("📄 KORAK 1: Automatsko učitavanje nalaza iz PDF-a ili fotografije (OCR)", expanded=True):
+    with st.expander("📄 KORAK 1: OCR -> PDF dokument -> Učitavanje laboratorijske analize", expanded=True):
         col_up1, col_up2 = st.columns([2, 1])
         with col_up1:
             uploaded_files = st.file_uploader(
-                "Otpremite nalaz iz laboratorije – 1 ili više strana (PDF, JPG, JPEG, PNG):",
+                "Otpremite sliku nalaza ili PDF (1 ili više strana):",
                 type=["pdf", "jpg", "jpeg", "png"],
                 accept_multiple_files=True,
                 key="glavni_nalaz_upload",
@@ -197,40 +197,48 @@ with rezim_tabs[0]:
         with col_up2:
             st.write("")
             st.write("")
-            pokreni_ocr = st.button("🔍 Očitaj parametre iz dokumenta", type="primary", use_container_width=True)
+            pokreni_ocr = st.button("📄 Napravi OCR PDF i učitaj analizu", type="primary", use_container_width=True)
 
         if uploaded_files and pokreni_ocr:
-            with st.spinner("Očitavam laboratorijski nalaz i usklađujem LIS nazive parametara..."):
-                svi_tekstovi = []
-                for uf in uploaded_files:
-                    fb = uf.read()
-                    txt_deo = ekstraktuj_tekst_iz_fajla(fb, uf.name)
-                    if txt_deo:
-                        svi_tekstovi.append(f"--- {uf.name} ---\n{txt_deo}")
-                sirovi_tekst = "\n\n".join(svi_tekstovi)
-                st.session_state["ocr_sirovi_tekst"] = sirovi_tekst
-                sirovi_parsirani = parsiraj_parametre_iz_teksta(sirovi_tekst)
-                prepoznati = {}
-                for k_raw, v_raw in sirovi_parsirani.items():
-                    kanon_k = normalizuj_naziv_parametra(k_raw)
-                    prepoznati[kanon_k] = round(float(v_raw), 2)
+            with st.spinner("1. Kroz OCR pravim očitan PDF dokument -> 2. Učitavam očitan PDF kao laboratorijsku analizu..."):
+                fajlovi_lista = [(uf.read(), uf.name) for uf in uploaded_files]
+                ocitan_pdf, ocr_tekst_pdf = kreiraj_ocitan_pdf_iz_fajlova(fajlovi_lista)
+                st.session_state["ocitan_pdf_bytes"] = ocitan_pdf
+                st.session_state["ocr_sirovi_tekst"] = ocr_tekst_pdf
 
+                prepoznati, kval_urin, log_tekst = prepoznaj_parametre_iz_ocitanog_pdf(
+                    ocitan_pdf, ocr_tekst_pomocni=ocr_tekst_pdf
+                )
+                st.session_state["ocr_kvalitativni_urin"] = kval_urin
                 st.session_state["ocr_vrednosti"].clear()
                 st.session_state["ocr_vrednosti"].update(prepoznati)
+
                 for k_state in list(st.session_state.keys()):
                     if k_state.startswith("param_"):
                         del st.session_state[k_state]
                 for p_naziv, p_val in prepoznati.items():
-                    st.session_state[f"param_{p_naziv}"] = round(float(p_val), 2)
+                    dec = 3 if p_naziv in ("Bazofili #", "Specificna tezina urina") else 2
+                    st.session_state[f"param_{p_naziv}"] = round(float(p_val), dec)
 
                 if prepoznati:
-                    st.success(f"✅ Uspešno prepoznato i usklađeno **{len(prepoznati)}** parametara prema LIS nazivima!")
+                    st.success(
+                        f"✅ Kreiran je očitan PDF dokument i učitano **{len(prepoznati)}** parametara u laboratorijsku analizu!"
+                    )
                     st.rerun()
                 else:
-                    st.warning("⚠️ Nije automatski prepoznat nijedan parametar. Proverite kvalitet slike ili unesite vrednosti ručno u Koraku 2.")
+                    st.warning("⚠️ OCR PDF je kreiran, ali nisu automatski prepoznati svi parametri. Proverite očitan tekst ili unesite ručno u Koraku 2.")
+
+        if st.session_state.get("ocitan_pdf_bytes"):
+            st.download_button(
+                label="⬇️ Preuzmi očitan nalaz u PDF formatu (OCR PDF)",
+                data=st.session_state["ocitan_pdf_bytes"],
+                file_name="Ocitan_Laboratorijski_Nalaz.pdf",
+                mime="application/pdf",
+                use_container_width=True,
+            )
 
         if st.session_state["ocr_vrednosti"]:
-            st.markdown("#### 📋 Prepoznati parametri iz dokumenta (LIS)")
+            st.markdown("#### 📋 Učitani parametri iz očitanog PDF-a (LIS)")
             ocr_rows = []
             for p_k, p_v in st.session_state["ocr_vrednosti"].items():
                 info_p = dohvati_lis_opseg(p_k)
@@ -244,18 +252,9 @@ with rezim_tabs[0]:
             df_ocr = pd.DataFrame(ocr_rows)
             st.dataframe(df_ocr.style.apply(stilizuj_red_odstupanja, axis=1), use_container_width=True, hide_index=True)
 
-        if st.session_state.get("ocitan_pdf_bytes"):
-            st.download_button(
-                label="📄 Preuzmi očitan OCR PDF dokument",
-                data=st.session_state["ocitan_pdf_bytes"],
-                file_name="Ocitan_Laboratorijski_Nalaz_OCR.pdf",
-                mime="application/pdf",
-            )
-
         if st.session_state["ocr_sirovi_tekst"]:
-            with st.expander("Prikaži očitan sirovi tekst sa nalaza"):
+            with st.expander("Prikaži tekst sačuvan u očitanom PDF-u"):
                 st.text(st.session_state["ocr_sirovi_tekst"])
-
     st.subheader("🧪 KORAK 2: Unos i provera parametara krvi i urina (LIS standard)")
     st.caption("Nazivi, jedinice i referentni opsezi usklađeni su sa LIS laboratorijskim izveštajem. Ostavite **0.00** za parametre koje niste radili.")
 
@@ -278,8 +277,8 @@ with rezim_tabs[0]:
                         min_value=0.0,
                         max_value=100000.0,
                         value=default_val,
-                        step=0.01,
-                        format="%.2f",
+                        step=0.001 if param in ("Bazofili #", "Specificna tezina urina") else 0.01,
+                        format="%.3f" if param in ("Bazofili #", "Specificna tezina urina") else "%.2f",
                         key=f"param_{param}",
                     )
                     if val > 0.0:
