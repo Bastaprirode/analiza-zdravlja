@@ -1,28 +1,35 @@
 import os
 import streamlit as st
 import pandas as pd
+from lis_referentne_baze import (
+    LIS_PARAMETRI_REF,
+    LIS_KVALITATIVNI_URIN,
+    normalizuj_naziv_parametra,
+    dohvati_lis_opseg,
+    grupisi_lis_parametre,
+    formatiraj_ref_tekst,
+    oceni_lis_vrednost,
+)
 from analiza_engine import (
-    grupisi_sve_parametre,
-    dohvati_opseg,
     ekstraktuj_tekst_iz_fajla,
     parsiraj_parametre_iz_teksta,
     analiziraj_nalaz,
     uporedi_dva_nalaza,
     generisi_pdf_izvestaj,
     SMBK_KATALOG,
-    SIMPTOMI_VODIC
+    SIMPTOMI_VODIC,
 )
 from vezbe_lokomotorni import (
     PROGRAMI_VEZBI,
     predlozi_program_po_simptomima,
-    dohvati_program_vezbi
+    dohvati_program_vezbi,
 )
 
 st.set_page_config(
     page_title="ANALIZA ZDRAVLJA – Online savetovalište | Bašta prirode",
     page_icon="🌿",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
 st.markdown("""
@@ -121,7 +128,7 @@ def dohvati_validne_kodove() -> set:
 st.markdown("""
 <div class="main-header">
     <h1>🌿 ANALIZA ZDRAVLJA – Online savetovalište</h1>
-    <p>Kompletna laboratorijska procena, zdravstveni indeksi, uporedni pregled nalaza, 7-dnevni jelovnik, lekovito bilje, plan vežbi sa ilustracijama i prirodni preparati (www.smbk.rs).</p>
+    <p>Kompletna laboratorijska procena (LIS referentne vrednosti), zdravstveni indeksi, uporedni pregled nalaza, 7-dnevni jelovnik, lekovito bilje, plan vežbi sa ilustracijama i prirodni preparati (www.smbk.rs).</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -140,7 +147,7 @@ with st.sidebar:
     simptomi = st.text_area(
         "Tegobe, simptomi ili lekovi koje već pijete:",
         placeholder="Npr. umor, diskus hernija, išijas, stenoza, pijem aspirin / metformin...",
-        height=105
+        height=105,
     )
 
     st.divider()
@@ -159,14 +166,14 @@ with st.sidebar:
     )
 
 rezim_tabs = st.tabs([
-    "🧪 1. Analiza laboratorijskog nalaza",
+    "🧪 1. Analiza laboratorijskog nalaza (LIS)",
     "📈 2. Uporedi stari i novi nalaz",
     "🩺 3. Vodič po simptomima",
-    "🦴 4. Plan vežbi (Lokomotorni aparat)"
+    "🦴 4. Plan vežbi (Lokomotorni aparat)",
 ])
 
 # =========================================================
-# REŽIM 1: GLAVNA ANALIZA LABORATORIJSKOG NALAZA
+# REŽIM 1: GLAVNA ANALIZA LABORATORIJSKOG NALAZA (LIS NAZIVI)
 # =========================================================
 with rezim_tabs[0]:
     with st.expander("📄 KORAK 1: Automatsko učitavanje nalaza iz PDF-a ili fotografije (OCR)", expanded=True):
@@ -175,7 +182,7 @@ with rezim_tabs[0]:
             uploaded_file = st.file_uploader(
                 "Otpremite nalaz iz laboratorije (PDF, JPG, JPEG, PNG):",
                 type=["pdf", "jpg", "jpeg", "png"],
-                key="glavni_nalaz_upload"
+                key="glavni_nalaz_upload",
             )
         with col_up2:
             st.write("")
@@ -183,18 +190,22 @@ with rezim_tabs[0]:
             pokreni_ocr = st.button("🔍 Očitaj parametre iz dokumenta", type="primary", use_container_width=True)
 
         if uploaded_file is not None and pokreni_ocr:
-            with st.spinner("Očitavam laboratorijski nalaz i prepoznajem parametre..."):
+            with st.spinner("Očitavam laboratorijski nalaz i usklađujem LIS nazive parametara..."):
                 file_bytes = uploaded_file.read()
                 sirovi_tekst = ekstraktuj_tekst_iz_fajla(file_bytes, uploaded_file.name)
                 st.session_state["ocr_sirovi_tekst"] = sirovi_tekst
-                prepoznati = parsiraj_parametre_iz_teksta(sirovi_tekst)
-                st.session_state["ocr_vrednosti"].update(prepoznati)
+                sirovi_parsirani = parsiraj_parametre_iz_teksta(sirovi_tekst)
+                prepoznati = {}
+                for k_raw, v_raw in sirovi_parsirani.items():
+                    kanon_k = normalizuj_naziv_parametra(k_raw)
+                    prepoznati[kanon_k] = float(v_raw)
 
+                st.session_state["ocr_vrednosti"].update(prepoznati)
                 for p_naziv, p_val in prepoznati.items():
                     st.session_state[f"param_{p_naziv}"] = float(p_val)
 
                 if prepoznati:
-                    st.success(f"✅ Uspešno prepoznato **{len(prepoznati)}** parametara! Proverite ih i po potrebi dopunite u Koraku 2 ispod.")
+                    st.success(f"✅ Uspešno prepoznato i usklađeno **{len(prepoznati)}** parametara prema LIS nazivima!")
                 else:
                     st.warning("⚠️ Nije automatski prepoznat nijedan parametar. Proverite kvalitet slike ili unesite vrednosti ručno u Koraku 2.")
 
@@ -202,10 +213,10 @@ with rezim_tabs[0]:
             with st.expander("Prikaži očitan sirovi tekst sa nalaza"):
                 st.text(st.session_state["ocr_sirovi_tekst"])
 
-    st.subheader("🧪 KORAK 2: Unos i provera parametara krvi i mokraće")
-    st.caption("Ostavite **0.00** za parametre koje niste radili. Vrednosti učitane putem OCR-a su već popunjene.")
+    st.subheader("🧪 KORAK 2: Unos i provera parametara krvi i urina (LIS standard)")
+    st.caption("Nazivi, jedinice i referentni opsezi usklađeni su sa LIS laboratorijskim izveštajem. Ostavite **0.00** za parametre koje niste radili.")
 
-    kategorije = grupisi_sve_parametre()
+    kategorije = grupisi_lis_parametre()
     tab_nazivi = list(kategorije.keys())
     tabs = st.tabs(tab_nazivi)
 
@@ -216,12 +227,7 @@ with rezim_tabs[0]:
             lista_parametara = kategorije[kat_naziv]
             cols = st.columns(3)
             for idx, param in enumerate(lista_parametara):
-                opseg = dohvati_opseg(param, pol)
-                if opseg:
-                    ref_tekst = f"Ref: {opseg[0]} - {opseg[1]} {opseg[2]}"
-                else:
-                    ref_tekst = "Ref: -"
-
+                ref_tekst = formatiraj_ref_tekst(param)
                 default_val = float(st.session_state["ocr_vrednosti"].get(param, 0.0))
                 with cols[idx % 3]:
                     val = st.number_input(
@@ -230,11 +236,16 @@ with rezim_tabs[0]:
                         max_value=100000.0,
                         value=default_val,
                         step=0.01,
-                        format="%.2f",
-                        key=f"param_{param}"
+                        format="%.3f" if param in ("Bazofili #", "Specificna tezina urina") else "%.2f",
+                        key=f"param_{param}",
                     )
                     if val > 0.0:
                         uneseni_parametri[param] = val
+
+            if kat_naziv == "Hemijski pregled urina":
+                with st.expander("ℹ️ Kvalitativni parametri hemijskog pregleda urina sa LIS nalaza"):
+                    for k_u, v_u in LIS_KVALITATIVNI_URIN.items():
+                        st.markdown(f"- **{k_u}:** {v_u}")
 
     st.divider()
 
@@ -260,7 +271,7 @@ with rezim_tabs[0]:
                 uneseni_kod = st.text_input(
                     "Kod pristupa:",
                     placeholder="Unesite kod pristupa (npr. AZ-1001)...",
-                    key="kod_pristupa_input"
+                    key="kod_pristupa_input",
                 )
             with col_kod2:
                 st.write("")
@@ -289,14 +300,14 @@ with rezim_tabs[0]:
         elif not uneseni_parametri:
             st.error("❌ Molimo vas da učitate nalaz ili unesete bar jedan laboratorijski parametar veći od 0.")
         else:
-            with st.spinner("Analiziram rezultate, računam zdravstvene indekse i pripremam plan akcije..."):
+            with st.spinner("Analiziram rezultate prema LIS referentnim opsezima..."):
                 rezultat = analiziraj_nalaz(
                     uneseni_parametri=uneseni_parametri,
                     pol=pol,
                     godine=int(godine),
                     simptomi=simptomi,
                     visina_cm=float(visina_cm),
-                    tezina_kg=float(tezina_kg)
+                    tezina_kg=float(tezina_kg),
                 )
 
             st.success(
@@ -314,23 +325,22 @@ with rezim_tabs[0]:
                 for up in rezultat["upozorenja_lekovi"]:
                     st.markdown(f'<div class="warning-card">⚠️ {up}</div>', unsafe_allow_html=True)
 
-            st.markdown("### 📊 Pregled svih analiziranih parametara")
-            df_prikaz = pd.DataFrame([
-                {
-                    "Parametar": r["Parametar"],
-                    "Vaša vrednost": r["Vrednost"],
-                    "Referentni opseg": r["Ref. opseg"],
-                    "Jedinica": r["Jedinica"],
-                    "Status": r["Status"]
-                }
-                for r in rezultat["svi_rezultati"]
-            ])
-            st.dataframe(df_prikaz, use_container_width=True, hide_index=True)
+            st.markdown("### 📊 Pregled svih analiziranih parametara (LIS referentne vrednosti)")
+            redovi_prikaza = []
+            for p_naziv, p_val in uneseni_parametri.items():
+                lis_info = dohvati_lis_opseg(p_naziv)
+                redovi_prikaza.append({
+                    "Parametar": p_naziv,
+                    "Vaša vrednost": p_val,
+                    "Referentni opseg": formatiraj_ref_tekst(p_naziv).replace("Ref: ", ""),
+                    "Jedinica": lis_info[2] if lis_info else "",
+                    "Status": oceni_lis_vrednost(p_naziv, p_val),
+                })
+            st.dataframe(pd.DataFrame(redovi_prikaza), use_container_width=True, hide_index=True)
 
             if rezultat.get("indeksi"):
                 st.markdown("### 🧮 Izračunati zdravstveni i klinički indeksi")
-                df_indeksi = pd.DataFrame(rezultat["indeksi"])
-                st.dataframe(df_indeksi, use_container_width=True, hide_index=True)
+                st.dataframe(pd.DataFrame(rezultat["indeksi"]), use_container_width=True, hide_index=True)
 
             st.markdown('<div class="metric-card">', unsafe_allow_html=True)
             st.markdown(rezultat["ai_tumacenje"])
@@ -341,7 +351,7 @@ with rezim_tabs[0]:
                 "🥗 Ishrana i saveti",
                 "📅 7-dnevni jelovnik i kupovina",
                 "🌱 Lekovito bilje i recepti",
-                "🧴 Prirodni proizvodi (Bašta prirode / SMBK)"
+                "🧴 Prirodni proizvodi (Bašta prirode / SMBK)",
             ])
 
             with r_tab1:
@@ -357,7 +367,7 @@ with rezim_tabs[0]:
                     st.markdown(f"#### {jelovnik['naslov']}")
                     df_jelovnik = pd.DataFrame(
                         jelovnik["dani"],
-                        columns=["Dan", "Doručak", "Ručak", "Večera"]
+                        columns=["Dan", "Doručak", "Ručak", "Večera"],
                     )
                     st.dataframe(df_jelovnik, use_container_width=True, hide_index=True)
                     st.markdown("**🛒 Spisak namirnica za nedeljnu kupovinu:**")
@@ -392,7 +402,7 @@ with rezim_tabs[0]:
                                     <a href="{prod['link']}" target="_blank" style="display:inline-block; margin-top:0.4rem; padding:0.45rem 0.9rem; background:#2E7D32; color:#fff; text-decoration:none; border-radius:6px; font-size:0.85rem; font-weight:600;">Poruči na smbk.rs →</a>
                                 </div>
                                 """,
-                                unsafe_allow_html=True
+                                unsafe_allow_html=True,
                             )
 
                 paket = rezultat.get("paket_kura")
@@ -409,7 +419,7 @@ with rezim_tabs[0]:
                             </span>
                         </div>
                         """,
-                        unsafe_allow_html=True
+                        unsafe_allow_html=True,
                     )
 
                 if rezultat["proizvodi"]:
@@ -427,7 +437,7 @@ with rezim_tabs[0]:
                 ime_pacijenta=ime_korisnika,
                 pol=pol,
                 godine=int(godine),
-                rezultat_analize=rezultat
+                rezultat_analize=rezultat,
             )
             st.download_button(
                 label="📥 PREUZMI KOMPLETAN PDF IZVEŠTAJ (sa jelovnikom i preporukama)",
@@ -435,7 +445,7 @@ with rezim_tabs[0]:
                 file_name="Analiza_Zdravlja_Kompletan_Izvestaj.pdf",
                 mime="application/pdf",
                 type="primary",
-                use_container_width=True
+                use_container_width=True,
             )
 
 # =========================================================
@@ -458,16 +468,15 @@ with rezim_tabs[1]:
             with st.spinner("Očitavam i poredim oba laboratorijska nalaza..."):
                 txt_stari = ekstraktuj_tekst_iz_fajla(stari_fajl.read(), stari_fajl.name)
                 txt_novi = ekstraktuj_tekst_iz_fajla(novi_fajl.read(), novi_fajl.name)
-                p_stari = parsiraj_parametre_iz_teksta(txt_stari)
-                p_novi = parsiraj_parametre_iz_teksta(txt_novi)
+                p_stari = {normalizuj_naziv_parametra(k): v for k, v in parsiraj_parametre_iz_teksta(txt_stari).items()}
+                p_novi = {normalizuj_naziv_parametra(k): v for k, v in parsiraj_parametre_iz_teksta(txt_novi).items()}
                 tabela_poredjenja = uporedi_dva_nalaza(p_stari, p_novi, pol)
 
             if not tabela_poredjenja:
                 st.warning("Nije pronađeno dovoljno zajedničkih parametara u oba fajla za automatsko poređenje. Proverite čitljivost dokumenata.")
             else:
                 st.success(f"Uspešno upoređeno **{len(tabela_poredjenja)}** zajedničkih parametara!")
-                df_cmp = pd.DataFrame(tabela_poredjenja)
-                st.dataframe(df_cmp, use_container_width=True, hide_index=True)
+                st.dataframe(pd.DataFrame(tabela_poredjenja), use_container_width=True, hide_index=True)
 
 # =========================================================
 # REŽIM 3: VODIČ PO SIMPTOMIMA (BEZ NALAZA)
@@ -495,7 +504,7 @@ with rezim_tabs[2]:
             <a href="{prod_match['link']}" target="_blank" style="display:inline-block; padding:0.45rem 0.9rem; background:#2E7D32; color:#fff; text-decoration:none; border-radius:6px; font-weight:600;">Pogledaj na smbk.rs →</a>
         </div>
         """,
-        unsafe_allow_html=True
+        unsafe_allow_html=True,
     )
 
 # =========================================================
@@ -516,26 +525,26 @@ with rezim_tabs[3]:
         "Izaberite tegobu / regiju:",
         lista_programa,
         index=default_idx,
-        key="odabrani_program_vezbi"
+        key="odabrani_program_vezbi",
     )
 
     program = dohvati_program_vezbi(odabrani_program)
     if program:
         st.markdown(
             f'<div class="metric-card"><strong>O programu:</strong> {program["opis"]}</div>',
-            unsafe_allow_html=True
+            unsafe_allow_html=True,
         )
 
         col_warn1, col_warn2 = st.columns(2)
         with col_warn1:
             st.markdown(
                 f'<div class="warning-card"><strong>⚠️ Pravilo izvođenja:</strong> {program["opsta_napomena"]}</div>',
-                unsafe_allow_html=True
+                unsafe_allow_html=True,
             )
         with col_warn2:
             st.markdown(
                 f'<div class="danger-card"><strong>🚨 Kada hitno kod lekara:</strong> {program["crvene_zastavice"]}</div>',
-                unsafe_allow_html=True
+                unsafe_allow_html=True,
             )
 
         with st.expander("🚫 Pokreti i opterećenja koje treba izbegavati", expanded=False):
@@ -557,7 +566,6 @@ with rezim_tabs[3]:
                     st.caption(f"Faza: **{vezba['faza']}** | Doziranje: **{vezba['doziranje']}**")
                     st.markdown(f"**Kako se izvodi:** {vezba['uputstvo']}")
 
-        # Preporuka prirodne podrške za zglobove / kičmu
         st.markdown("#### 🌿 Dodatna prirodna podrška iz Bašte prirode / SMBK:")
         st.info(
             "Uz ciljane vežbe i rasterećenje, za podršku zglobovima, hrskavici i smirivanje zapaljenskih procesa "
