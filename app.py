@@ -546,8 +546,6 @@ with rezim_tabs[2]:
     info_s = SIMPTOMI_VODIC[odabrani_simptom]
 
     st.markdown(f'<div class="metric-card"><strong>Stručna napomena:</strong> {info_s["savet"]}</div>', unsafe_allow_html=True)
-    if info_s.get("preporuke_zdravlje"):
-        st.markdown(f'<div class="metric-card"><strong>💡 Prilagođene preporuke za zdravlje i svakodnevne navike:</strong><br/>{info_s["preporuke_zdravlje"]}</div>', unsafe_allow_html=True)
     st.markdown("#### 📋 Spisak analiza koje treba tražiti u laboratoriji:")
     for an in info_s["analize"]:
         st.markdown(f"- ✅ **{an}**")

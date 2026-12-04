@@ -49,135 +49,18 @@ SMBK_KATALOG: List[Dict[str, str]] = [
 SIMPTOMI_VODIC: Dict[str, Dict[str, Any]] = {
     "Umor, malaksalost i pad energije": {
         "savet": "Kod hroničnog umora korisno je proveriti kompletnu krvnu sliku (eritrociti, hemoglobin, hematokrit, MCV, MCH, MCHC), glukozu, parametre jetre i osnovne elektrolite.",
-        "preporuke_zdravlje": "Uvedite redovan ritam spavanja (7–8 sati), laganu jutarnju šetnju na dnevnom svetlu, doručak sa složenim ugljenim hidratima i proteinima i ravnomernu hidraciju tokom dana. Izbegavajte preskakanje obroka i prekomeran kofein u kasnijim satima.",
         "analize": ["Hemoglobin", "Eritrociti", "Hematokrit", "Glukoza", "Gvozdje", "AST", "ALT"],
         "proizvod_id": "tinktura_veselka",
     },
     "Zadržavanje tečnosti, urinarni trakt i opterećenje bubrega": {
         "savet": "Za praćenje bubrežne funkcije i urinarnog sistema proveravaju se urea, kreatinin, elektroliti, kao i hemijski pregled i sediment urina.",
-        "preporuke_zdravlje": "Pijte vodu ravnomerno tokom dana (ne odjednom u velikim količinama pred spavanje), smanjite višak kuhinjske soli i prerađene hrane, i ne odlažite pražnjenje bešike. Kod učestalog peckanja ili bolova u donjem delu leđa javite se lekaru.",
         "analize": ["Urea", "Kreatinin", "Natrijum", "Kalijum", "Urin pH", "Specificna tezina urina", "Proteini u urinu", "Sediment Leukociti", "Sediment Eritrociti"],
         "proizvod_id": "brezin_sok",
     },
     "Težina u stomaku, varenje i podrška jetri": {
         "savet": "Kod tegoba sa varenjem i opterećenjem jetre prate se transaminaze, bilirubin, proteini, albumin, LDH i CRP.",
-        "preporuke_zdravlje": "Jedite manje, češće i lakše obroke, ograničite prženu, veoma masnu hranu, alkohol i slatke gazirane napitke, a u ishranu uključite povrće, vlakna i gorko/začinsko bilje prema toleranciji. Posle obilnijeg obroka preporučuje se lagana šetnja umesto ležanja.",
         "analize": ["AST", "ALT", "LDH", "Bilirubin ukupni", "Ukupni proteini", "Albumin", "CRP"],
         "proizvod_id": "tinktura_sikavica",
-    },
-    "Vrtoglavica, nestabilnost i osećaj nesvestice": {
-        "savet": "Kod vrtoglavice i nestabilnosti važno je sagledati krvnu sliku, hemoglobin i nivo šećera u krvi, kao i hidraciju i krvni pritisak.",
-        "preporuke_zdravlje": "Ustajte polako iz ležećeg ili sedećeg položaja, održavajte stabilan unos tečnosti i redovne obroke kako bi glukoza ostala ujednačena. Pri naglom okretanju glave ili izraženoj vrtoglavici sedite i izbegavajte vožnju i rad na visini dok se tegoba ne proceni.",
-        "analize": ["Hemoglobin", "Eritrociti", "Hematokrit", "Glukoza", "Natrijum", "Kalijum"],
-        "proizvod_id": "tinktura_veselka",
-    },
-    "Bledilo kože i sluzokože, zadihanost pri naporu": {
-        "savet": "Bledilo i brže zamaranje pri uzbrdici ili stepenicama zahtevaju proveru parametara crvene krvne loze i gvožđa.",
-        "preporuke_zdravlje": "Kombinujte namirnice bogate gvožđem sa izvorima vitamina C (paprika, citrusno voće, kupus), dok kafu i crni čaj odvojite bar 1–2 sata od glavnih obroka. Tempo fizičke aktivnosti prilagodite trenutnoj toleranciji i pratite nalaz uz savet lekara.",
-        "analize": ["Eritrociti", "Hemoglobin", "Hematokrit", "MCV", "MCH", "MCHC", "Gvozdje"],
-        "proizvod_id": "tinktura_veselka",
-    },
-    "Glavobolja, napetost i umor očiju": {
-        "savet": "Kod čestih glavobolja korisno je proveriti osnovnu krvnu sliku, glukozu, elektrolite i zapaljenske markere ako tegobe traju.",
-        "preporuke_zdravlje": "Pravite redovne pauze od ekrana (pravilo 20-20-20), proverite osvetljenje radnog mesta, pijte dovoljno vode i obezbedite opuštanje vrata i ramena. Kod iznenadne, izuzetno jake glavobolje ili neuroloških znakova odmah potražite hitnu medicinsku pomoć.",
-        "analize": ["Leukociti", "Hemoglobin", "Glukoza", "Natrijum", "CRP"],
-        "proizvod_id": "brezin_sok",
-    },
-    "Pospanost nakon obroka i oscilacije energije": {
-        "savet": "Izražena pospanost posle jela povezuje se sa regulacijom glukoze u krvi, sastavom obroka i opštim metaboličkim statusom.",
-        "preporuke_zdravlje": "U svaki obrok uključite izvor proteina, zdravih masti i vlakana, a smanjite rafinisane šećere i velika prejedanja odjednom. Kratka šetnja od 10–15 minuta nakon obroka pomaže stabilnijem osećaju energije.",
-        "analize": ["Glukoza", "AST", "ALT", "Hemoglobin", "CRP"],
-        "proizvod_id": "tinktura_sikavica",
-    },
-    "Nadutost, gasovi i osećaj prevremenog sitosti": {
-        "savet": "Kod nadutosti i sporijeg varenja korisno je proveriti parametre funkcije jetre, osnovnu biohemiju i opšte zapaljenske pokazatelje.",
-        "preporuke_zdravlje": "Jedite sporije, dobro žvaćite hranu i pratite koje namirnice vam najčešće izazivaju nadutost (mahunarke, kupus, gazirana pića, zaslađivači). Uvedite redovnu umerenu fizičku aktivnost i izbegavajte kasne obilne večere.",
-        "analize": ["AST", "ALT", "Bilirubin ukupni", "Ukupni proteini", "Albumin", "CRP"],
-        "proizvod_id": "tinktura_sikavica",
-    },
-    "Grčevi u mišićima i noćno zatezanje listova": {
-        "savet": "Grčevi u mišićima često prate disbalans elektrolita, dehidrataciju ili opterećenje bubrega i metabolizma.",
-        "preporuke_zdravlje": "Nadoknađujte tečnost tokom dana, posebno po toplijem vremenu ili fizičkom naporu, i uključite u ishranu namirnice bogate kalijumom i magnezijumom. Pre spavanja uradite blago istezanje listova i održavajte toplotu nogu.",
-        "analize": ["Natrijum", "Kalijum", "Hloridi", "Urea", "Kreatinin", "Glukoza"],
-        "proizvod_id": "brezin_sok",
-    },
-    "Osećaj žeđi, suva usta i učestalo mokrenje": {
-        "savet": "Pojačana žeđ i učestalo mokrenje zahtevaju proveru glukoze u krvi, bubrežnih parametara, elektrolita i kompletnog nalaza urina.",
-        "preporuke_zdravlje": "Smanjite zaslađene napitke i višak soli, pratite dnevni unos tečnosti i zabeležite koliko često i u kojim količinama mokrite. Ukoliko tegobe traju nekoliko dana ili su praćene gubitkom težine, obratite se lekaru.",
-        "analize": ["Glukoza", "Urea", "Kreatinin", "Natrijum", "Urin pH", "Specificna tezina urina", "Proteini u urinu"],
-        "proizvod_id": "brezin_sok",
-    },
-    "Peckanje ili učestalo mokrenje i neprijatan miris urina": {
-        "savet": "Tegobe pri mokrenju nalažu pregled hemijskog sastava i sedimenta urina (eritrociti, leukociti, bakterije, kristali) uz procenu lekara.",
-        "preporuke_zdravlje": "Povećajte unos vode radi prirodnog ispiranja urinarnih puteva, održavajte redovnu higijenu i ne zadržavajte urin. Ako se jave povišena temperatura, jeza ili bol u slabinama, neophodan je hitan lekarski pregled.",
-        "analize": ["Urin pH", "Specificna tezina urina", "Proteini u urinu", "Sediment Leukociti", "Sediment Eritrociti", "Bakterije"],
-        "proizvod_id": "brezin_sok",
-    },
-    "Zamućen urin ili talog / kristali u urinu": {
-        "savet": "Kod zamućenog urina ili sumnje na kristale i pesak važno je uraditi kompletan pregled i sediment urina, kao i ureu, kreatinin i mokraćnu kiselinu.",
-        "preporuke_zdravlje": "Obezbedite ravnomernu hidraciju tokom celog dana, ograničite prekomeran unos namirnica bogatih oksalatima i purinima (iznutrice, koncentrovani bujoni, previše slatkih napitaka) i prilagodite ishranu prema nalazu urina.",
-        "analize": ["Urin pH", "Specificna tezina urina", "Sediment Eritrociti", "Sediment Leukociti", "Kristali Ca oksalata", "Mokracna kiselina", "Kreatinin"],
-        "proizvod_id": "brezin_sok",
-    },
-    "Otok zglobova, stopala ili kapaka (zadržavanje vode)": {
-        "savet": "Kod otoka mekih tkiva proveravaju se bubrežni parametri, proteini i albumin u krvi, elektroliti, CRP i nalaz urina.",
-        "preporuke_zdravlje": "Ograničite unos soli, povremeno podignite noge u sedećem ili ležećem položaju i izbegavajte dugotrajno sedenje ili stajanje bez kretanja. Kod iznenadnog otoka jedne noge, bola ili otežanog disanja odmah se javite lekaru.",
-        "analize": ["Kreatinin", "Urea", "Ukupni proteini", "Albumin", "Natrijum", "Kalijum", "CRP", "Proteini u urinu"],
-        "proizvod_id": "brezin_sok",
-    },
-    "Česte prehlade, pad imuniteta i sklonost infekcijama": {
-        "savet": "Kod ponavljanih infekcija ili slabijeg oporavka proverava se kompletna krvna slika sa leukocitarnom formulom i CRP.",
-        "preporuke_zdravlje": "Prioritet dajte kvalitetnom snu, svakodnevnom boravku na svežem vazduhu i raznovrsnoj ishrani bogatoj povrćem, voćem, proteinima i cinkom. Izbegavajte premorenost i hronični stres, a kod povišene temperature pratite stanje uz savet lekara.",
-        "analize": ["Leukociti", "Neutrofili %", "Limfociti %", "Monociti %", "Neutrofili #", "Limfociti #", "CRP"],
-        "proizvod_id": "tinktura_veselka",
-    },
-    "Alergijske reakcije, svrab kože ili kijanje": {
-        "savet": "Kod alergijskih manifestacija i kožnih reakcija korisno je proveriti kompletnu krvnu sliku (posebno eozinofile i bazofile) i CRP.",
-        "preporuke_zdravlje": "Smanjite izloženost poznatim alergenima (polen, grinje, prašina, dlaka kućnih ljubimaca), redovno provetravajte prostorije i koristite blage, neparfemisane preparate za negu kože. Kod gušenja, otoka usana ili jezika hitno potražite lekarsku pomoć.",
-        "analize": ["Leukociti", "Eozinofili %", "Bazofili %", "Eozinofili #", "Bazofili #", "CRP"],
-        "proizvod_id": "tinktura_veselka",
-    },
-    "Bol i ukočenost u zglobovima ili leđima": {
-        "savet": "Kod bolova i ukočenosti u zglobovima i kičmi korisno je proveriti zapaljenske markere (CRP, LDH), mokraćnu kiselinu i osnovnu krvnu sliku.",
-        "preporuke_zdravlje": "Kombinujte blage, bezbedne vežbe mobilnosti i jačanja trupa sa kratkim šetnjama, izbegavajući nagle pokrete i podizanje teškog tereta iz pogrbljenog položaja. U Režimu 4 možete izabrati ciljani program vežbi prema regiji.",
-        "analize": ["CRP", "LDH", "Mokracna kiselina", "Leukociti", "Trombociti"],
-        "proizvod_id": "tinktura_veselka",
-    },
-    "Težina u desnom rebrenom luku ili mučnina posle masne hrane": {
-        "savet": "Ove tegobe zahtevaju proveru jetrenih enzima (AST, ALT, LDH), bilirubina, proteina, albumina i CRP-a.",
-        "preporuke_zdravlje": "Izaberite kuvanu, dinstanu ili pečenu hranu sa malo ulja, izbegavajte pohovana jela, teške sosove i alkohol, i rasporedite obroke na manje porcije. Kod oštrog bola ispod desnog rebarnog luka, žutice ili povraćanja javite se lekaru.",
-        "analize": ["AST", "ALT", "LDH", "Bilirubin ukupni", "Ukupni proteini", "Albumin", "CRP"],
-        "proizvod_id": "tinktura_sikavica",
-    },
-    "Sklonost modricama ili duže zaustavljanje krvarenja": {
-        "savet": "Pojava učestalih modrica bez većeg udarca ili produženo krvarenje zahteva proveru trombocita i kompletne krvne slike.",
-        "preporuke_zdravlje": "Izbegavajte rizične aktivnosti i udarce, budite oprezni pri upotrebi preparata ili lekova koji utiču na zgrušavanje krvi i obavezno uradite kontrolu krvne slike. Kod spontanih krvarenja iz nosa, desni ili tamne stolice odmah se javite lekaru.",
-        "analize": ["Trombociti", "MPV", "Eritrociti", "Hemoglobin", "Hematokrit", "Leukociti"],
-        "proizvod_id": "tinktura_veselka",
-    },
-    "Osećaj lupanja srca, nervoza i unutrašnji nemir": {
-        "savet": "Kod osećaja lupanja srca i napetosti korisno je proveriti elektrolite (kalijum, natrijum, hloride), glukozu, osnovnu krvnu sliku i CRP.",
-        "preporuke_zdravlje": "Ograničite kofein, energetska pića, nikotin i alkohol, uvodite tehnike sporog disanja i redovne šetnje na svežem vazduhu. Ako lupanje srca prate bol u grudima, gušenje ili vrtoglavica, neophodan je hitan pregled.",
-        "analize": ["Kalijum", "Natrijum", "Hloridi", "Glukoza", "Hemoglobin", "CRP"],
-        "proizvod_id": "brezin_sok",
-    },
-    "Loš san, jutarnji umor i teže buđenje": {
-        "savet": "Kod dugotrajnog lošeg sna i jutarnje iscrpljenosti korisno je proveriti kompletnu krvnu sliku, glukozu, parametre jetre i osnovne elektrolite.",
-        "preporuke_zdravlje": "Ležite i budite se u približno isto vreme svakog dana, isključite jake ekrane bar 45–60 minuta pre spavanja i neka spavaća soba bude prohladna, tiha i zamračena. Izbegavajte teške obroke i kofein u drugom delu dana.",
-        "analize": ["Hemoglobin", "Leukociti", "Glukoza", "AST", "ALT", "Natrijum"],
-        "proizvod_id": "tinktura_sikavica",
-    },
-    "Suva koža, ispucale usne i krti nokti": {
-        "savet": "Suvoća kože i promena kvaliteta noktiju mogu pratiti manjak tečnosti, nutritivne deficite ili opterećenje metabolizma.",
-        "preporuke_zdravlje": "Pijte dovoljno vode tokom dana, koristite blage sindete umesto jakih sapuna i nanosite hidratantnu kremu odmah nakon tuširanja dok je koža blago vlažna. U ishranu uključite zdrave masti, povrće i dovoljan unos proteina.",
-        "analize": ["Hemoglobin", "Gvozdje", "Ukupni proteini", "Albumin", "Glukoza", "Specificna tezina urina"],
-        "proizvod_id": "brezin_sok",
-    },
-    "Pad koncentracije, rasejanost i 'moždana magla'": {
-        "savet": "Kod slabije koncentracije i mentalnog zamora korisno je proveriti hemoglobin, gvožđe, glukozu, osnovnu krvnu sliku i parametre jetre.",
-        "preporuke_zdravlje": "Radite u blokovima uz kratke pauze, obezbedite redovan san i unos tečnosti, i izbegavajte dugotrajan rad bez odmora. Kratka šetnja ili istezanje tokom dana često poboljšavaju mentalnu bistrinu.",
-        "analize": ["Hemoglobin", "Eritrociti", "MCV", "Gvozdje", "Glukoza", "AST", "ALT"],
-        "proizvod_id": "tinktura_veselka",
     },
 }
 
@@ -1026,42 +909,155 @@ def generisi_pdf_izvestaj(
     godine: int,
     rezultat_analize: Dict[str, Any],
 ) -> bytes:
-    linije: List[str] = [
-        "ANALIZA ZDRAVLJA - IZVEŠTAJ (LIS REFERENTNE VREDNOSTI)",
-        f"Ime i prezime: {ime_pacijenta or 'Nije navedeno'}",
-        f"Pol: {pol} | Godine: {godine}",
-        f"Predloženi datum kontrole: {rezultat_analize.get('datum_kontrole', '-')}",
-        "-" * 60,
-        rezultat_analize.get("ai_tumacenje", "").replace("**", ""),
-        "-" * 60,
-        "PREGLED PARAMETARA:",
-    ]
-    for r in rezultat_analize.get("svi_rezultati", []):
-        linije.append(
-            f"- {r['parametar']}: {r['vrednost']} {r['jedinica']} (Ref: {r['referentni_opseg']}) -> {r['status']}"
-        )
-    if rezultat_analize.get("detaljna_tumacenja"):
-        linije.append("-" * 60)
-        linije.append("DETALJNO TUMAČENJE ODSTUPANJA:")
-        for dt in rezultat_analize["detaljna_tumacenja"]:
-            linije.append(f"* {dt['parametar']} ({dt['vrednost']} {dt['jedinica']}) - {dt['smer']}")
-            linije.append(f"  Sta znaci: {dt['znacenje_smera']}")
-            linije.append(f"  Moguci uzroci: {dt['uzroci']}")
-            linije.append(f"  Nacin resavanja: {dt['resavanje']}")
+    """
+    Generiše kompletan, uredan PDF izveštaj sa podrškom za srpska slova (UTF-8 TTF font),
+    osnovnim podacima, AI/LIS zaključkom, pregledom parametara, detaljnim tumačenjem odstupanja,
+    jelovnikom, spiskom za kupovinu, biljnim receptima/preporukama i preporukama preparata.
+    """
+    def _pronadji_font() -> Optional[str]:
+        kandidati = [
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+            "C:/Windows/Fonts/DejaVuSans.ttf",
+        ]
+        for p in kandidati:
+            if os.path.exists(p):
+                return p
+        return None
 
-    sadrzaj = "\n".join(linije).encode("utf-8")
+    def _ocisti_tekst(txt: Any) -> str:
+        s = str(txt or "")
+        s = s.replace("**", "").replace("__", "").replace("`", "")
+        return s.strip()
+
+    def _bezbedno_za_pdf(txt: str, ima_ttf: bool) -> str:
+        if ima_ttf:
+            return txt
+        zamene = {
+            "č": "c", "ć": "c", "ž": "z", "š": "s", "đ": "dj",
+            "Č": "C", "Ć": "C", "Ž": "Z", "Š": "S", "Đ": "Dj",
+            "–": "-", "—": "-", "→": "->", "•": "*", "✅": "[OK]", "🔴": "[!]", "⚠️": "[!]",
+        }
+        for k, v in zamene.items():
+            txt = txt.replace(k, v)
+        return txt.encode("latin-1", "replace").decode("latin-1")
+
+    linije: List[str] = [
+        "ANALIZA ZDRAVLJA - KOMPLETAN IZVEŠTAJ",
+        f"Ime i prezime: {_ocisti_tekst(ime_pacijenta) or 'Nije navedeno'}",
+        f"Pol: {_ocisti_tekst(pol)} | Godine: {godine}",
+        f"Predloženi datum kontrole: {_ocisti_tekst(rezultat_analize.get('datum_kontrole', '-'))}",
+        "=" * 64,
+        "SAŽETAK I ZAKLJUČAK ANALIZE:",
+    ]
+
+    ai_txt = _ocisti_tekst(rezultat_analize.get("ai_tumacenje", ""))
+    if ai_txt:
+        linije.extend(ai_txt.splitlines())
+
+    svi_rez = rezultat_analize.get("svi_rezultati", [])
+    if svi_rez:
+        linije.append("-" * 64)
+        linije.append("PREGLED ANALIZIRANIH PARAMETARA:")
+        for r in svi_rez:
+            linije.append(
+                f"- {_ocisti_tekst(r.get('parametar'))}: {r.get('vrednost')} {_ocisti_tekst(r.get('jedinica'))} "
+                f"(Ref: {_ocisti_tekst(r.get('referentni_opseg'))}) -> {_ocisti_tekst(r.get('status'))}"
+            )
+
+    det_tum = rezultat_analize.get("detaljna_tumacenja", [])
+    if det_tum:
+        linije.append("-" * 64)
+        linije.append("DETALJNO TUMAČENJE ODSTUPANJA:")
+        for dt in det_tum:
+            linije.append(
+                f"* {_ocisti_tekst(dt.get('parametar'))} ({dt.get('vrednost')} {_ocisti_tekst(dt.get('jedinica'))}) - {_ocisti_tekst(dt.get('smer'))}"
+            )
+            linije.append(f"  Šta znači: {_ocisti_tekst(dt.get('znacenje_smera'))}")
+            linije.append(f"  Mogući uzroci: {_ocisti_tekst(dt.get('uzroci'))}")
+            linije.append(f"  Način rešavanja: {_ocisti_tekst(dt.get('resavanje'))}")
+
+    jelovnik = rezultat_analize.get("jelovnik")
+    if isinstance(jelovnik, dict):
+        dani = jelovnik.get("dani", [])
+        if dani:
+            linije.append("-" * 64)
+            linije.append("PREPORUČENI JELOVNIK:")
+            for d in dani:
+                if isinstance(d, (list, tuple)) and len(d) >= 4:
+                    linije.append(
+                        f"  {_ocisti_tekst(d[0])} | Doručak: {_ocisti_tekst(d[1])} | "
+                        f"Ručak: {_ocisti_tekst(d[2])} | Večera: {_ocisti_tekst(d[3])}"
+                    )
+        kupovina = jelovnik.get("lista_kupovina", [])
+        if kupovina:
+            linije.append("  Spisak namirnica za kupovinu: " + ", ".join(_ocisti_tekst(x) for x in kupovina))
+
+    recepti = rezultat_analize.get("recepti_bilje", [])
+    alternativa = rezultat_analize.get("alternativa", [])
+    if recepti or alternativa:
+        linije.append("-" * 64)
+        linije.append("FITOTERAPIJA I LEKOVITO BILJE:")
+        for rec in recepti:
+            linije.append(f"  - Recept: {_ocisti_tekst(rec)}")
+        for alt in alternativa:
+            linije.append(f"  - Biljna preporuka: {_ocisti_tekst(alt)}")
+
+    preporuceni_smbk = rezultat_analize.get("preporuceni_smbk", [])
+    paket_kura = rezultat_analize.get("paket_kura")
+    proizvodi = rezultat_analize.get("proizvodi", [])
+    if preporuceni_smbk or paket_kura or proizvodi:
+        linije.append("-" * 64)
+        linije.append("PREPORUČENI PRIRODNI PREPARATI:")
+        for prod in preporuceni_smbk:
+            if isinstance(prod, dict):
+                linije.append(
+                    f"  - {_ocisti_tekst(prod.get('naziv'))} ({_ocisti_tekst(prod.get('cena'))}): "
+                    f"{_ocisti_tekst(prod.get('indikacija'))} | Primena: {_ocisti_tekst(prod.get('upotreba'))}"
+                )
+        if isinstance(paket_kura, dict):
+            linije.append(
+                f"  - Paket kura: {_ocisti_tekst(paket_kura.get('naziv'))} | Sastav: {_ocisti_tekst(paket_kura.get('sastav'))} "
+                f"| Kod: {_ocisti_tekst(paket_kura.get('promo_kod'))}"
+            )
+        for pr in proizvodi:
+            linije.append(f"  - {_ocisti_tekst(pr)}")
+
     try:
         from fpdf import FPDF  # type: ignore
         pdf = FPDF()
+        pdf.set_auto_page_break(auto=True, margin=12)
         pdf.add_page()
-        pdf.set_auto_page_break(auto=True, margin=15)
-        pdf.set_font("Helvetica", size=10)
+        ttf_path = _pronadji_font()
+        ima_ttf = False
+        if ttf_path:
+            try:
+                pdf.add_font("SrpskiPDF", "", ttf_path, uni=True)
+                pdf.set_font("SrpskiPDF", size=9)
+                ima_ttf = True
+            except Exception:
+                pdf.set_font("Helvetica", size=9)
+                ima_ttf = False
+        else:
+            pdf.set_font("Helvetica", size=9)
+
         for l in linije:
-            safe_l = l.encode("latin-1", "replace").decode("latin-1")
-            pdf.multi_cell(0, 6, safe_l)
+            bezb = _bezbedno_za_pdf(l, ima_ttf)
+            # Razbijamo previše dugačke reči bez razmaka da multi_cell nikad ne baci grešku
+            delovi = bezb.split(" ")
+            popravljeni = []
+            for d in delovi:
+                if len(d) > 65:
+                    popravljeni.extend([d[i:i+65] for i in range(0, len(d), 65)])
+                else:
+                    popravljeni.append(d)
+            pdf.multi_cell(0, 5, " ".join(popravljeni))
+
         out = pdf.output(dest="S")
         if isinstance(out, (bytes, bytearray)):
             return bytes(out)
         return str(out).encode("latin-1", "replace")
     except Exception:
-        return sadrzaj
+        return "\n".join(linije).encode("utf-8")
