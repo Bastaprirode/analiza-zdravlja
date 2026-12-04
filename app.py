@@ -441,7 +441,7 @@ st.markdown("""
         <li><strong>SMBK ponuda</strong> – prirodni preparati i praktični uređaji dostupni na <strong>www.smbk.rs</strong>.</li>
     </ul>
     <p style="margin:0; font-size:0.95rem;">
-        🌐 Prodavnica: <a href="https://www.smbk.rs/prodavnica/" target="_blank"><strong>www.smbk.rs/prodavnica</strong></a> &nbsp;|&nbsp;
+        🌐 Prodavnica: <a href="https://www.smbk.rs/shop/" target="_blank"><strong>www.smbk.rs/shop</strong></a> &nbsp;|&nbsp;
         📞 Telefon: <strong>063/252-441</strong> &nbsp;|&nbsp;
         ✉️ E-mail: <strong>draganipriroda@gmail.com</strong>
     </p>
