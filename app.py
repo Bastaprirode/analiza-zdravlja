@@ -103,51 +103,6 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-try:
-    from analiza_engine import kreiraj_ocitan_pdf_iz_fajlova, prepoznaj_parametre_iz_ocitanog_pdf
-except Exception:
-    def kreiraj_ocitan_pdf_iz_fajlova(fajlovi):
-        import io
-        delovi = []
-        for idx, (fb, fname) in enumerate(fajlovi, start=1):
-            txt = ekstraktuj_tekst_iz_fajla(fb, fname)
-            delovi.append(f"--- STRANA {idx}: {fname} ---\n{txt}")
-        ocitani_tekst = "\n\n".join(delovi).strip()
-        pdf_bytes = b""
-        try:
-            from fpdf import FPDF
-            pdf = FPDF()
-            pdf.set_auto_page_break(auto=True, margin=12)
-            pdf.add_page()
-            pdf.set_font("Helvetica", size=10)
-            for l in ocitani_tekst.splitlines():
-                pdf.multi_cell(0, 5, l.encode("latin-1", "replace").decode("latin-1"))
-            raw_out = pdf.output(dest="S")
-            pdf_bytes = bytes(raw_out) if isinstance(raw_out, (bytes, bytearray)) else str(raw_out).encode("latin-1", "replace")
-        except Exception:
-            pdf_bytes = b""
-        return pdf_bytes, ocitani_tekst
-
-    def prepoznaj_parametre_iz_ocitanog_pdf(pdf_bytes, ocr_tekst_pomocni=""):
-        import io
-        pdf_txt = ""
-        if pdf_bytes:
-            try:
-                import pypdf
-                reader = pypdf.PdfReader(io.BytesIO(pdf_bytes))
-                pdf_txt = "\n".join((p.extract_text() or "") for p in reader.pages).strip()
-            except Exception:
-                pdf_txt = ""
-        tekst = "\n".join([x for x in [pdf_txt, ocr_tekst_pomocni] if x]).strip()
-        pars = parsiraj_parametre_iz_teksta(tekst)
-        out = {}
-        for k_raw, v_raw in pars.items():
-            kan = normalizuj_naziv_parametra(k_raw)
-            if kan in LIS_PARAMETRI_REF:
-                out[kan] = round(float(v_raw), 3 if kan in ("Bazofili #", "Specificna tezina urina") else 2)
-        return out, {}, tekst
-
-
 if "ocr_vrednosti" not in st.session_state:
     st.session_state["ocr_vrednosti"] = {}
 if "ocr_sirovi_tekst" not in st.session_state:
@@ -243,17 +198,20 @@ with rezim_tabs[0]:
             pokreni_ocr = st.button("🔍 Očitaj parametre iz dokumenta", type="primary", use_container_width=True)
 
         if uploaded_files and pokreni_ocr:
-            with st.spinner("1/2 Očitavam sliku u OCR PDF dokument -> 2/2 Učitavam očitan PDF kao laboratorijsku analizu..."):
-                fajlovi_lista = [(uf.read(), uf.name) for uf in uploaded_files]
-                ocitan_pdf, ocr_tekst_pdf = kreiraj_ocitan_pdf_iz_fajlova(fajlovi_lista)
-                st.session_state["ocitan_pdf_bytes"] = ocitan_pdf
-                st.session_state["ocr_sirovi_tekst"] = ocr_tekst_pdf
-                prepoznati, kval_urin, _ = prepoznaj_parametre_iz_ocitanog_pdf(
-                    ocitan_pdf, ocr_tekst_pomocni=ocr_tekst_pdf
-                )
-                if "ocr_kvalitativni_urin" not in st.session_state:
-                    st.session_state["ocr_kvalitativni_urin"] = {}
-                st.session_state["ocr_kvalitativni_urin"] = kval_urin
+            with st.spinner("Očitavam laboratorijski nalaz i usklađujem LIS nazive parametara..."):
+                svi_tekstovi = []
+                for uf in uploaded_files:
+                    fb = uf.read()
+                    txt_deo = ekstraktuj_tekst_iz_fajla(fb, uf.name)
+                    if txt_deo:
+                        svi_tekstovi.append(f"--- {uf.name} ---\n{txt_deo}")
+                sirovi_tekst = "\n\n".join(svi_tekstovi)
+                st.session_state["ocr_sirovi_tekst"] = sirovi_tekst
+                sirovi_parsirani = parsiraj_parametre_iz_teksta(sirovi_tekst)
+                prepoznati = {}
+                for k_raw, v_raw in sirovi_parsirani.items():
+                    kanon_k = normalizuj_naziv_parametra(k_raw)
+                    prepoznati[kanon_k] = round(float(v_raw), 2)
 
                 st.session_state["ocr_vrednosti"].clear()
                 st.session_state["ocr_vrednosti"].update(prepoznati)
@@ -588,6 +546,8 @@ with rezim_tabs[2]:
     info_s = SIMPTOMI_VODIC[odabrani_simptom]
 
     st.markdown(f'<div class="metric-card"><strong>Stručna napomena:</strong> {info_s["savet"]}</div>', unsafe_allow_html=True)
+    if info_s.get("preporuke_zdravlje"):
+        st.markdown(f'<div class="metric-card"><strong>💡 Prilagođene preporuke za zdravlje i svakodnevne navike:</strong><br/>{info_s["preporuke_zdravlje"]}</div>', unsafe_allow_html=True)
     st.markdown("#### 📋 Spisak analiza koje treba tražiti u laboratoriji:")
     for an in info_s["analize"]:
         st.markdown(f"- ✅ **{an}**")

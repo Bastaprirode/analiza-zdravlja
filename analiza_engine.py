@@ -49,18 +49,135 @@ SMBK_KATALOG: List[Dict[str, str]] = [
 SIMPTOMI_VODIC: Dict[str, Dict[str, Any]] = {
     "Umor, malaksalost i pad energije": {
         "savet": "Kod hroničnog umora korisno je proveriti kompletnu krvnu sliku (eritrociti, hemoglobin, hematokrit, MCV, MCH, MCHC), glukozu, parametre jetre i osnovne elektrolite.",
+        "preporuke_zdravlje": "Uvedite redovan ritam spavanja (7–8 sati), laganu jutarnju šetnju na dnevnom svetlu, doručak sa složenim ugljenim hidratima i proteinima i ravnomernu hidraciju tokom dana. Izbegavajte preskakanje obroka i prekomeran kofein u kasnijim satima.",
         "analize": ["Hemoglobin", "Eritrociti", "Hematokrit", "Glukoza", "Gvozdje", "AST", "ALT"],
         "proizvod_id": "tinktura_veselka",
     },
     "Zadržavanje tečnosti, urinarni trakt i opterećenje bubrega": {
         "savet": "Za praćenje bubrežne funkcije i urinarnog sistema proveravaju se urea, kreatinin, elektroliti, kao i hemijski pregled i sediment urina.",
+        "preporuke_zdravlje": "Pijte vodu ravnomerno tokom dana (ne odjednom u velikim količinama pred spavanje), smanjite višak kuhinjske soli i prerađene hrane, i ne odlažite pražnjenje bešike. Kod učestalog peckanja ili bolova u donjem delu leđa javite se lekaru.",
         "analize": ["Urea", "Kreatinin", "Natrijum", "Kalijum", "Urin pH", "Specificna tezina urina", "Proteini u urinu", "Sediment Leukociti", "Sediment Eritrociti"],
         "proizvod_id": "brezin_sok",
     },
     "Težina u stomaku, varenje i podrška jetri": {
         "savet": "Kod tegoba sa varenjem i opterećenjem jetre prate se transaminaze, bilirubin, proteini, albumin, LDH i CRP.",
+        "preporuke_zdravlje": "Jedite manje, češće i lakše obroke, ograničite prženu, veoma masnu hranu, alkohol i slatke gazirane napitke, a u ishranu uključite povrće, vlakna i gorko/začinsko bilje prema toleranciji. Posle obilnijeg obroka preporučuje se lagana šetnja umesto ležanja.",
         "analize": ["AST", "ALT", "LDH", "Bilirubin ukupni", "Ukupni proteini", "Albumin", "CRP"],
         "proizvod_id": "tinktura_sikavica",
+    },
+    "Vrtoglavica, nestabilnost i osećaj nesvestice": {
+        "savet": "Kod vrtoglavice i nestabilnosti važno je sagledati krvnu sliku, hemoglobin i nivo šećera u krvi, kao i hidraciju i krvni pritisak.",
+        "preporuke_zdravlje": "Ustajte polako iz ležećeg ili sedećeg položaja, održavajte stabilan unos tečnosti i redovne obroke kako bi glukoza ostala ujednačena. Pri naglom okretanju glave ili izraženoj vrtoglavici sedite i izbegavajte vožnju i rad na visini dok se tegoba ne proceni.",
+        "analize": ["Hemoglobin", "Eritrociti", "Hematokrit", "Glukoza", "Natrijum", "Kalijum"],
+        "proizvod_id": "tinktura_veselka",
+    },
+    "Bledilo kože i sluzokože, zadihanost pri naporu": {
+        "savet": "Bledilo i brže zamaranje pri uzbrdici ili stepenicama zahtevaju proveru parametara crvene krvne loze i gvožđa.",
+        "preporuke_zdravlje": "Kombinujte namirnice bogate gvožđem sa izvorima vitamina C (paprika, citrusno voće, kupus), dok kafu i crni čaj odvojite bar 1–2 sata od glavnih obroka. Tempo fizičke aktivnosti prilagodite trenutnoj toleranciji i pratite nalaz uz savet lekara.",
+        "analize": ["Eritrociti", "Hemoglobin", "Hematokrit", "MCV", "MCH", "MCHC", "Gvozdje"],
+        "proizvod_id": "tinktura_veselka",
+    },
+    "Glavobolja, napetost i umor očiju": {
+        "savet": "Kod čestih glavobolja korisno je proveriti osnovnu krvnu sliku, glukozu, elektrolite i zapaljenske markere ako tegobe traju.",
+        "preporuke_zdravlje": "Pravite redovne pauze od ekrana (pravilo 20-20-20), proverite osvetljenje radnog mesta, pijte dovoljno vode i obezbedite opuštanje vrata i ramena. Kod iznenadne, izuzetno jake glavobolje ili neuroloških znakova odmah potražite hitnu medicinsku pomoć.",
+        "analize": ["Leukociti", "Hemoglobin", "Glukoza", "Natrijum", "CRP"],
+        "proizvod_id": "brezin_sok",
+    },
+    "Pospanost nakon obroka i oscilacije energije": {
+        "savet": "Izražena pospanost posle jela povezuje se sa regulacijom glukoze u krvi, sastavom obroka i opštim metaboličkim statusom.",
+        "preporuke_zdravlje": "U svaki obrok uključite izvor proteina, zdravih masti i vlakana, a smanjite rafinisane šećere i velika prejedanja odjednom. Kratka šetnja od 10–15 minuta nakon obroka pomaže stabilnijem osećaju energije.",
+        "analize": ["Glukoza", "AST", "ALT", "Hemoglobin", "CRP"],
+        "proizvod_id": "tinktura_sikavica",
+    },
+    "Nadutost, gasovi i osećaj prevremenog sitosti": {
+        "savet": "Kod nadutosti i sporijeg varenja korisno je proveriti parametre funkcije jetre, osnovnu biohemiju i opšte zapaljenske pokazatelje.",
+        "preporuke_zdravlje": "Jedite sporije, dobro žvaćite hranu i pratite koje namirnice vam najčešće izazivaju nadutost (mahunarke, kupus, gazirana pića, zaslađivači). Uvedite redovnu umerenu fizičku aktivnost i izbegavajte kasne obilne večere.",
+        "analize": ["AST", "ALT", "Bilirubin ukupni", "Ukupni proteini", "Albumin", "CRP"],
+        "proizvod_id": "tinktura_sikavica",
+    },
+    "Grčevi u mišićima i noćno zatezanje listova": {
+        "savet": "Grčevi u mišićima često prate disbalans elektrolita, dehidrataciju ili opterećenje bubrega i metabolizma.",
+        "preporuke_zdravlje": "Nadoknađujte tečnost tokom dana, posebno po toplijem vremenu ili fizičkom naporu, i uključite u ishranu namirnice bogate kalijumom i magnezijumom. Pre spavanja uradite blago istezanje listova i održavajte toplotu nogu.",
+        "analize": ["Natrijum", "Kalijum", "Hloridi", "Urea", "Kreatinin", "Glukoza"],
+        "proizvod_id": "brezin_sok",
+    },
+    "Osećaj žeđi, suva usta i učestalo mokrenje": {
+        "savet": "Pojačana žeđ i učestalo mokrenje zahtevaju proveru glukoze u krvi, bubrežnih parametara, elektrolita i kompletnog nalaza urina.",
+        "preporuke_zdravlje": "Smanjite zaslađene napitke i višak soli, pratite dnevni unos tečnosti i zabeležite koliko često i u kojim količinama mokrite. Ukoliko tegobe traju nekoliko dana ili su praćene gubitkom težine, obratite se lekaru.",
+        "analize": ["Glukoza", "Urea", "Kreatinin", "Natrijum", "Urin pH", "Specificna tezina urina", "Proteini u urinu"],
+        "proizvod_id": "brezin_sok",
+    },
+    "Peckanje ili učestalo mokrenje i neprijatan miris urina": {
+        "savet": "Tegobe pri mokrenju nalažu pregled hemijskog sastava i sedimenta urina (eritrociti, leukociti, bakterije, kristali) uz procenu lekara.",
+        "preporuke_zdravlje": "Povećajte unos vode radi prirodnog ispiranja urinarnih puteva, održavajte redovnu higijenu i ne zadržavajte urin. Ako se jave povišena temperatura, jeza ili bol u slabinama, neophodan je hitan lekarski pregled.",
+        "analize": ["Urin pH", "Specificna tezina urina", "Proteini u urinu", "Sediment Leukociti", "Sediment Eritrociti", "Bakterije"],
+        "proizvod_id": "brezin_sok",
+    },
+    "Zamućen urin ili talog / kristali u urinu": {
+        "savet": "Kod zamućenog urina ili sumnje na kristale i pesak važno je uraditi kompletan pregled i sediment urina, kao i ureu, kreatinin i mokraćnu kiselinu.",
+        "preporuke_zdravlje": "Obezbedite ravnomernu hidraciju tokom celog dana, ograničite prekomeran unos namirnica bogatih oksalatima i purinima (iznutrice, koncentrovani bujoni, previše slatkih napitaka) i prilagodite ishranu prema nalazu urina.",
+        "analize": ["Urin pH", "Specificna tezina urina", "Sediment Eritrociti", "Sediment Leukociti", "Kristali Ca oksalata", "Mokracna kiselina", "Kreatinin"],
+        "proizvod_id": "brezin_sok",
+    },
+    "Otok zglobova, stopala ili kapaka (zadržavanje vode)": {
+        "savet": "Kod otoka mekih tkiva proveravaju se bubrežni parametri, proteini i albumin u krvi, elektroliti, CRP i nalaz urina.",
+        "preporuke_zdravlje": "Ograničite unos soli, povremeno podignite noge u sedećem ili ležećem položaju i izbegavajte dugotrajno sedenje ili stajanje bez kretanja. Kod iznenadnog otoka jedne noge, bola ili otežanog disanja odmah se javite lekaru.",
+        "analize": ["Kreatinin", "Urea", "Ukupni proteini", "Albumin", "Natrijum", "Kalijum", "CRP", "Proteini u urinu"],
+        "proizvod_id": "brezin_sok",
+    },
+    "Česte prehlade, pad imuniteta i sklonost infekcijama": {
+        "savet": "Kod ponavljanih infekcija ili slabijeg oporavka proverava se kompletna krvna slika sa leukocitarnom formulom i CRP.",
+        "preporuke_zdravlje": "Prioritet dajte kvalitetnom snu, svakodnevnom boravku na svežem vazduhu i raznovrsnoj ishrani bogatoj povrćem, voćem, proteinima i cinkom. Izbegavajte premorenost i hronični stres, a kod povišene temperature pratite stanje uz savet lekara.",
+        "analize": ["Leukociti", "Neutrofili %", "Limfociti %", "Monociti %", "Neutrofili #", "Limfociti #", "CRP"],
+        "proizvod_id": "tinktura_veselka",
+    },
+    "Alergijske reakcije, svrab kože ili kijanje": {
+        "savet": "Kod alergijskih manifestacija i kožnih reakcija korisno je proveriti kompletnu krvnu sliku (posebno eozinofile i bazofile) i CRP.",
+        "preporuke_zdravlje": "Smanjite izloženost poznatim alergenima (polen, grinje, prašina, dlaka kućnih ljubimaca), redovno provetravajte prostorije i koristite blage, neparfemisane preparate za negu kože. Kod gušenja, otoka usana ili jezika hitno potražite lekarsku pomoć.",
+        "analize": ["Leukociti", "Eozinofili %", "Bazofili %", "Eozinofili #", "Bazofili #", "CRP"],
+        "proizvod_id": "tinktura_veselka",
+    },
+    "Bol i ukočenost u zglobovima ili leđima": {
+        "savet": "Kod bolova i ukočenosti u zglobovima i kičmi korisno je proveriti zapaljenske markere (CRP, LDH), mokraćnu kiselinu i osnovnu krvnu sliku.",
+        "preporuke_zdravlje": "Kombinujte blage, bezbedne vežbe mobilnosti i jačanja trupa sa kratkim šetnjama, izbegavajući nagle pokrete i podizanje teškog tereta iz pogrbljenog položaja. U Režimu 4 možete izabrati ciljani program vežbi prema regiji.",
+        "analize": ["CRP", "LDH", "Mokracna kiselina", "Leukociti", "Trombociti"],
+        "proizvod_id": "tinktura_veselka",
+    },
+    "Težina u desnom rebrenom luku ili mučnina posle masne hrane": {
+        "savet": "Ove tegobe zahtevaju proveru jetrenih enzima (AST, ALT, LDH), bilirubina, proteina, albumina i CRP-a.",
+        "preporuke_zdravlje": "Izaberite kuvanu, dinstanu ili pečenu hranu sa malo ulja, izbegavajte pohovana jela, teške sosove i alkohol, i rasporedite obroke na manje porcije. Kod oštrog bola ispod desnog rebarnog luka, žutice ili povraćanja javite se lekaru.",
+        "analize": ["AST", "ALT", "LDH", "Bilirubin ukupni", "Ukupni proteini", "Albumin", "CRP"],
+        "proizvod_id": "tinktura_sikavica",
+    },
+    "Sklonost modricama ili duže zaustavljanje krvarenja": {
+        "savet": "Pojava učestalih modrica bez većeg udarca ili produženo krvarenje zahteva proveru trombocita i kompletne krvne slike.",
+        "preporuke_zdravlje": "Izbegavajte rizične aktivnosti i udarce, budite oprezni pri upotrebi preparata ili lekova koji utiču na zgrušavanje krvi i obavezno uradite kontrolu krvne slike. Kod spontanih krvarenja iz nosa, desni ili tamne stolice odmah se javite lekaru.",
+        "analize": ["Trombociti", "MPV", "Eritrociti", "Hemoglobin", "Hematokrit", "Leukociti"],
+        "proizvod_id": "tinktura_veselka",
+    },
+    "Osećaj lupanja srca, nervoza i unutrašnji nemir": {
+        "savet": "Kod osećaja lupanja srca i napetosti korisno je proveriti elektrolite (kalijum, natrijum, hloride), glukozu, osnovnu krvnu sliku i CRP.",
+        "preporuke_zdravlje": "Ograničite kofein, energetska pića, nikotin i alkohol, uvodite tehnike sporog disanja i redovne šetnje na svežem vazduhu. Ako lupanje srca prate bol u grudima, gušenje ili vrtoglavica, neophodan je hitan pregled.",
+        "analize": ["Kalijum", "Natrijum", "Hloridi", "Glukoza", "Hemoglobin", "CRP"],
+        "proizvod_id": "brezin_sok",
+    },
+    "Loš san, jutarnji umor i teže buđenje": {
+        "savet": "Kod dugotrajnog lošeg sna i jutarnje iscrpljenosti korisno je proveriti kompletnu krvnu sliku, glukozu, parametre jetre i osnovne elektrolite.",
+        "preporuke_zdravlje": "Ležite i budite se u približno isto vreme svakog dana, isključite jake ekrane bar 45–60 minuta pre spavanja i neka spavaća soba bude prohladna, tiha i zamračena. Izbegavajte teške obroke i kofein u drugom delu dana.",
+        "analize": ["Hemoglobin", "Leukociti", "Glukoza", "AST", "ALT", "Natrijum"],
+        "proizvod_id": "tinktura_sikavica",
+    },
+    "Suva koža, ispucale usne i krti nokti": {
+        "savet": "Suvoća kože i promena kvaliteta noktiju mogu pratiti manjak tečnosti, nutritivne deficite ili opterećenje metabolizma.",
+        "preporuke_zdravlje": "Pijte dovoljno vode tokom dana, koristite blage sindete umesto jakih sapuna i nanosite hidratantnu kremu odmah nakon tuširanja dok je koža blago vlažna. U ishranu uključite zdrave masti, povrće i dovoljan unos proteina.",
+        "analize": ["Hemoglobin", "Gvozdje", "Ukupni proteini", "Albumin", "Glukoza", "Specificna tezina urina"],
+        "proizvod_id": "brezin_sok",
+    },
+    "Pad koncentracije, rasejanost i 'moždana magla'": {
+        "savet": "Kod slabije koncentracije i mentalnog zamora korisno je proveriti hemoglobin, gvožđe, glukozu, osnovnu krvnu sliku i parametre jetre.",
+        "preporuke_zdravlje": "Radite u blokovima uz kratke pauze, obezbedite redovan san i unos tečnosti, i izbegavajte dugotrajan rad bez odmora. Kratka šetnja ili istezanje tokom dana često poboljšavaju mentalnu bistrinu.",
+        "analize": ["Hemoglobin", "Eritrociti", "MCV", "Gvozdje", "Glukoza", "AST", "ALT"],
+        "proizvod_id": "tinktura_veselka",
     },
 }
 
@@ -728,259 +845,6 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
                         rezultati[pronadjen_kanon] = korigovana_val
 
     return rezultati
-
-
-def _dohvati_gemini_api_key() -> str:
-    key = os.getenv("GEMINI_API_KEY", "").strip()
-    if key:
-        return key
-    try:
-        import streamlit as st  # type: ignore
-        if "GEMINI_API_KEY" in st.secrets:
-            return str(st.secrets["GEMINI_API_KEY"]).strip()
-    except Exception:
-        pass
-    return ""
-
-
-def _pronadji_ttf_font() -> Optional[str]:
-    kandidati = [
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-        "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
-        "C:/Windows/Fonts/arial.ttf",
-        "C:/Windows/Fonts/DejaVuSans.ttf",
-    ]
-    for p in kandidati:
-        if os.path.exists(p):
-            return p
-    return None
-
-
-def kreiraj_ocitan_pdf_iz_fajlova(
-    fajlovi: List[Tuple[bytes, str]],
-) -> Tuple[bytes, str]:
-    api_key = _dohvati_gemini_api_key()
-    delovi_teksta: List[str] = []
-
-    for idx, (fb, fname) in enumerate(fajlovi, start=1):
-        fname_low = (fname or "").lower()
-        strana_txt = ""
-
-        if api_key:
-            try:
-                import json
-                from PIL import Image, ImageOps, ImageEnhance  # type: ignore
-                from google import genai  # type: ignore
-                from google.genai import types  # type: ignore
-                from pydantic import BaseModel, Field  # type: ignore
-
-                class StavkaOCR(BaseModel):
-                    sekcija: str = Field(description="Hematologija, Biohemija, Hemijski pregled urina, Sediment urina ili Zaglavlje")
-                    oznaka: str = Field(default="", description="K, S, U ili prazno")
-                    parametar: str = Field(description="Naziv parametra sa slike, uključujući % ili # ako postoji")
-                    rezultat: str = Field(description="Vrednost rezultata bez oznaka L ili H")
-                    flag: str = Field(default="", description="L, H ili prazno")
-                    referenca: str = Field(default="", description="Referentni opseg sa slike")
-                    jedinica: str = Field(default="", description="Jedinica mere")
-
-                class RezultatStraneOCR(BaseModel):
-                    stavke: List[StavkaOCR]
-
-                sadrzaj: List[Any] = []
-                if fname_low.endswith(".pdf"):
-                    try:
-                        import pypdf  # type: ignore
-                        reader = pypdf.PdfReader(io.BytesIO(fb))
-                        p_txt = "\n".join((p.extract_text() or "") for p in reader.pages).strip()
-                        if p_txt:
-                            sadrzaj.append(f"Tekst PDF strane {idx}:\n{p_txt}")
-                    except Exception:
-                        pass
-
-                if not sadrzaj:
-                    img = ImageOps.exif_transpose(Image.open(io.BytesIO(fb)))
-                    if img.mode not in ("RGB", "L"):
-                        img = img.convert("RGB")
-                    img = ImageEnhance.Contrast(img).enhance(1.18)
-                    sadrzaj.append(img)
-
-                prompt = """
-Očitaj sve stavke sa ovog laboratorijskog nalaza redom odozgo nadole.
-Pravila:
-- Oznaka na levoj margini ('K', 'S', 'U') ide u 'oznaka'.
-- Sekcija: 'Hematologija', 'Biohemija' (uključujući S: ALT, LDH, CRP na vrhu 2. strane), 'Hemijski pregled urina' ili 'Sediment urina'.
-- Razlikuj '%' i '#' kod leukocitarne formule ('Neutrofili %' vs 'Neutrofili #').
-- Oznaku 'L' ili 'H' desno od rezultata stavi u 'flag', a u 'rezultat' upiši samo vrednost rezultata.
-- Sačuvaj tačne decimale ('0.060', '1.03', '3.7', '18.6', '4.7').
-"""
-                client = genai.Client(api_key=api_key)
-                resp = client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents=[*sadrzaj, prompt],
-                    config=types.GenerateContentConfig(
-                        response_mime_type="application/json",
-                        response_schema=RezultatStraneOCR,
-                        temperature=0.0,
-                    ),
-                )
-                data_obj = json.loads(resp.text)
-                linije: List[str] = []
-                zadnja_sek = ""
-                for st_row in data_obj.get("stavke", []):
-                    sek = (st_row.get("sekcija") or "").strip()
-                    if sek and sek != zadnja_sek and sek != "Zaglavlje":
-                        linije.append(f"[{sek}]")
-                        zadnja_sek = sek
-                    ozn = (st_row.get("oznaka") or "").strip()
-                    par = (st_row.get("parametar") or "").strip()
-                    rez = (st_row.get("rezultat") or "").strip()
-                    flg = (st_row.get("flag") or "").strip()
-                    ref_o = (st_row.get("referenca") or "").strip()
-                    jed_o = (st_row.get("jedinica") or "").strip()
-                    if par and rez:
-                        komadi = [x for x in [ozn, par, "=", rez, flg, f"(Ref: {ref_o})" if ref_o else "", jed_o] if x]
-                        linije.append(" ".join(komadi))
-                strana_txt = "\n".join(linije).strip()
-            except Exception:
-                strana_txt = ""
-
-        if not strana_txt:
-            strana_txt = ekstraktuj_tekst_iz_fajla(fb, fname)
-
-        delovi_teksta.append(f"--- STRANA {idx}: {fname} ---\n{strana_txt}")
-
-    ocitani_tekst = "\n\n".join(delovi_teksta).strip()
-
-    pdf_bytes = b""
-    try:
-        from fpdf import FPDF  # type: ignore
-        pdf = FPDF()
-        pdf.set_auto_page_break(auto=True, margin=12)
-        pdf.add_page()
-        ttf = _pronadji_ttf_font()
-        if ttf:
-            pdf.add_font("SrpskiFont", "", ttf, uni=True)
-            pdf.set_font("SrpskiFont", size=11)
-            pdf.cell(0, 8, "OCITAN LABORATORIJSKI NALAZ (OCR PDF)", ln=True)
-            pdf.ln(2)
-            pdf.set_font("SrpskiFont", size=9)
-            for l in ocitani_tekst.splitlines():
-                pdf.multi_cell(0, 5, l)
-        else:
-            pdf.set_font("Helvetica", size=11)
-            pdf.cell(0, 8, "OCITAN LABORATORIJSKI NALAZ (OCR PDF)", ln=True)
-            pdf.ln(2)
-            pdf.set_font("Helvetica", size=9)
-            for l in ocitani_tekst.splitlines():
-                safe_l = l.encode("latin-1", "replace").decode("latin-1")
-                pdf.multi_cell(0, 5, safe_l)
-
-        raw_out = pdf.output(dest="S")
-        if isinstance(raw_out, (bytes, bytearray)):
-            pdf_bytes = bytes(raw_out)
-        else:
-            pdf_bytes = str(raw_out).encode("latin-1", "replace")
-    except Exception:
-        pdf_bytes = b""
-
-    return pdf_bytes, ocitani_tekst
-
-
-def prepoznaj_parametre_iz_ocitanog_pdf(
-    pdf_bytes: bytes,
-    ocr_tekst_pomocni: str = "",
-) -> Tuple[Dict[str, float], Dict[str, str], str]:
-    pdf_tekst = ""
-    if pdf_bytes:
-        try:
-            import pypdf  # type: ignore
-            reader = pypdf.PdfReader(io.BytesIO(pdf_bytes))
-            pdf_tekst = "\n".join((p.extract_text() or "") for p in reader.pages).strip()
-        except Exception:
-            pdf_tekst = ""
-
-    tekst_za_parsiranje = "\n".join([x for x in [pdf_tekst, ocr_tekst_pomocni] if x]).strip()
-    api_key = _dohvati_gemini_api_key()
-
-    if api_key and tekst_za_parsiranje:
-        try:
-            import json
-            from google import genai  # type: ignore
-            from google.genai import types  # type: ignore
-            from pydantic import BaseModel, Field  # type: ignore
-
-            class StavkaMapiranje(BaseModel):
-                kanonski_kljuc: str = Field(description="Tačan LIS ključ ili 'KVALITATIVNI_URIN'")
-                originalni_naziv: str = Field(description="Naziv iz očitanog PDF-a")
-                rezultat_tekst: str = Field(description="Rezultat bez L ili H")
-                numericka_vrednost: Optional[float] = Field(default=None, description="Brojčana vrednost ili null")
-
-            class MapiraniNalazPDF(BaseModel):
-                stavke: List[StavkaMapiranje]
-
-            kljucevi = list(LIS_PARAMETRI_REF.keys())
-            prompt = f"""
-Iz sledećeg teksta očitanog PDF dokumenta laboratorijske analize izdvoji SVAKI parametar i dodeli mu
-tačan ključ iz liste:
-{json.dumps(kljucevi, ensure_ascii=False)}
-
-Pravila:
-- Razlikuj '%' i '#' ('Neutrofili %' vs 'Neutrofili #', 'Limfociti %' vs 'Limfociti #', itd.).
-- Razlikuj krv ('Eritrociti', 'Leukociti') od sedimenta urina ('Sediment Eritrociti', 'Sediment Leukociti').
-- 'pH' u urinu -> 'Urin pH'; 'Specifična težina' -> 'Specificna tezina urina'; 'Mokraćna kiselina' -> 'Mokracna kiselina'; 'Gvožđe' -> 'Gvozdje'.
-- Kvalitativni urin ('Glukoza', 'Ketoni - Aceton', 'Nitriti', 'Hemoglobin', 'Leukocitna esteraza') -> kanonski_kljuc='KVALITATIVNI_URIN'.
-
-TEKST IZ OČITANOG PDF-A:
-{tekst_za_parsiranje}
-"""
-            client = genai.Client(api_key=api_key)
-            resp = client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=MapiraniNalazPDF,
-                    temperature=0.0,
-                ),
-            )
-            parsed = json.loads(resp.text)
-            num_map: Dict[str, float] = {}
-            kval_map: Dict[str, str] = {}
-            log_redovi: List[str] = ["=== OČITANO IZ PDF DOKUMENTA ==="]
-
-            for item in parsed.get("stavke", []):
-                kanon = normalizuj_naziv_parametra(item.get("kanonski_kljuc", ""))
-                orig = (item.get("originalni_naziv") or "").strip()
-                rez_t = (item.get("rezultat_tekst") or "").strip()
-                num_v = item.get("numericka_vrednost")
-
-                log_redovi.append(f"{orig}: {rez_t} -> {kanon} ({num_v})")
-
-                if kanon == "KVALITATIVNI_URIN" or (kanon in ("Proteini u urinu", "Bilirubin u urinu") and num_v is None):
-                    if orig and rez_t:
-                        kval_map[orig] = rez_t
-                    continue
-
-                if kanon in LIS_PARAMETRI_REF and num_v is not None:
-                    dec = 3 if kanon in ("Bazofili #", "Specificna tezina urina") else 2
-                    val_f = round(float(num_v), dec)
-                    if _je_fizioloski_validno(kanon, val_f) and kanon not in num_map:
-                        num_map[kanon] = val_f
-
-            if num_map or kval_map:
-                return num_map, kval_map, "\n".join(log_redovi)
-        except Exception:
-            pass
-
-    pars = parsiraj_parametre_iz_teksta(tekst_za_parsiranje)
-    out_num: Dict[str, float] = {}
-    for k_raw, v_raw in pars.items():
-        kanon_k = normalizuj_naziv_parametra(k_raw)
-        if kanon_k in LIS_PARAMETRI_REF:
-            dec = 3 if kanon_k in ("Bazofili #", "Specificna tezina urina") else 2
-            out_num[kanon_k] = round(float(v_raw), dec)
-    return out_num, {}, tekst_za_parsiranje
 
 
 def analiziraj_nalaz(
