@@ -6,7 +6,8 @@ from analiza_engine import (
     ekstraktuj_tekst_iz_fajla,
     parsiraj_parametre_iz_teksta,
     analiziraj_nalaz,
-    generisi_pdf_izvestaj
+    generisi_pdf_izvestaj,
+    SMBK_KATALOG
 )
 
 st.set_page_config(
@@ -40,6 +41,25 @@ st.markdown("""
         padding: 1rem;
         border-radius: 8px;
         margin-bottom: 0.8rem;
+        color: #1B2A1E;
+    }
+    .promo-banner {
+        background: linear-gradient(135deg, #E8F5E9 0%, #F1F8E9 100%);
+        border: 1px solid #81C784;
+        border-left: 6px solid #1B5E20;
+        border-radius: 12px;
+        padding: 1.3rem 1.5rem;
+        margin-top: 1.5rem;
+        margin-bottom: 1rem;
+        color: #1B2A1E;
+    }
+    .product-box {
+        background-color: #FFFFFF;
+        border: 1px solid #C8E6C9;
+        border-radius: 10px;
+        padding: 1rem;
+        height: 100%;
+        color: #1B2A1E;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -52,7 +72,7 @@ if "ocr_sirovi_tekst" not in st.session_state:
 st.markdown("""
 <div class="main-header">
     <h1>🌿 ANALIZA ZDRAVLJA – Online savetovalište</h1>
-    <p>Učitajte laboratorijski nalaz (PDF/slika) ili unesite parametre krvi i urina ručno za detaljno AI tumačenje, plan ishrane i prirodnu terapiju.</p>
+    <p>Učitajte laboratorijski nalaz (PDF/slika) ili unesite parametre krvi i urina ručno za detaljno AI tumačenje, ishranu, lekovito bilje, recepte i prirodne proizvode.</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -192,8 +212,8 @@ if analiziraj_btn:
         st.markdown("### 🌿 Personalizovane preporuke na osnovu vašeg nalaza")
         r_tab1, r_tab2, r_tab3 = st.tabs([
             "🥗 Ishrana i dijetetski režim",
-            "🌱 Alternativna medicina i lekovito bilje",
-            "🧴 Prirodni proizvodi i preparati"
+            "🌱 Lekovito bilje i recepti",
+            "🧴 Prirodni proizvodi (Bašta prirode / SMBK)"
         ])
 
         with r_tab1:
@@ -201,25 +221,48 @@ if analiziraj_btn:
                 for stavka in rezultat["ishrana"]:
                     st.markdown(f"- {stavka}")
             else:
-                st.info("Nema specifičnih ograničenja u ishrani za unete parametre — držite se raznovrsne, prirodne ishrane.")
+                st.info("Za unete parametre nema posebnih ograničenja — preporučuje se raznovrsna, prirodna ishrana bogata povrćem, vlaknima i kvalitetnim tečnostima.")
 
         with r_tab2:
+            if rezultat.get("recepti_bilje"):
+                st.markdown("#### 🍵 Ciljani recepti i čajne pripreme:")
+                for rec in rezultat["recepti_bilje"]:
+                    st.markdown(f"- {rec}")
             if rezultat["alternativa"]:
+                st.markdown("#### 🌿 Preporuke iz baze lekovitog bilja:")
                 for stavka in rezultat["alternativa"]:
                     st.markdown(f"- {stavka}")
-            else:
+            if not rezultat.get("recepti_bilje") and not rezultat["alternativa"]:
                 st.info("Za unete parametre nisu pronađene posebne fitoterapijske napomene u bazi.")
 
         with r_tab3:
+            if rezultat.get("preporuceni_smbk"):
+                st.markdown("#### 🌟 Preporučeni proizvodi iz ponude Bašta prirode / SMBK:")
+                p_cols = st.columns(len(rezultat["preporuceni_smbk"]))
+                for idx, prod in enumerate(rezultat["preporuceni_smbk"]):
+                    with p_cols[idx]:
+                        st.markdown(
+                            f"""
+                            <div class="product-box">
+                                <strong>{prod['naziv']}</strong><br/>
+                                <small style="color:#2E7D32;">{prod['oznaka']}</small>
+                                <p style="margin-top:0.5rem; font-size:0.9rem;">{prod['indikacija']}</p>
+                                <p style="font-size:0.85rem; color:#444;"><em>Primena:</em> {prod['upotreba']}</p>
+                                <a href="{prod['link']}" target="_blank" style="display:inline-block; margin-top:0.4rem; padding:0.4rem 0.8rem; background:#2E7D32; color:#fff; text-decoration:none; border-radius:6px; font-size:0.85rem;">Pogledaj na smbk.rs →</a>
+                            </div>
+                            """,
+                            unsafe_allow_html=True
+                        )
+
             if rezultat["proizvodi"]:
+                st.markdown("#### 📦 Dodatne preporuke prirodnih preparata iz baze:")
                 for stavka in rezultat["proizvodi"]:
                     st.markdown(f"- {stavka}")
+
             if rezultat["sqlite_dodaci"]:
-                st.markdown("#### 📚 Dodatne preporuke iz baze prirodnih lekova:")
+                st.markdown("#### 📚 Zapisi iz baze prirodnih lekova:")
                 for db_item in rezultat["sqlite_dodaci"]:
                     st.markdown(f"- **{db_item['izvor']}:** {db_item['sadrzaj']}")
-            if not rezultat["proizvodi"] and not rezultat["sqlite_dodaci"]:
-                st.info("Nema posebnih preparata za odabrane parametre.")
 
         st.divider()
         pdf_bytes = generisi_pdf_izvestaj(
@@ -236,3 +279,26 @@ if analiziraj_btn:
             type="primary",
             use_container_width=True
         )
+
+# ---------------------------------------------------------
+# REKLAMNI BLOK ZA PROIZVODE SA SMBK.RS (Uvek dostupan na dnu)
+# ---------------------------------------------------------
+st.markdown("""
+<div class="promo-banner">
+    <h3 style="margin-top:0; color:#1B5E20;">🌿 Prirodni proizvodi – Bašta prirode &amp; SMBK (www.smbk.rs)</h3>
+    <p style="margin-bottom:0.8rem;">
+        Izaberite proverene prirodne preparate i rešenja direktno iz naše proizvodnje i ponude na <strong>www.smbk.rs</strong>:
+    </p>
+    <ul style="margin-bottom:0.8rem; line-height:1.6;">
+        <li><strong>Brezin sok</strong> – prirodan sok breze za detoksikaciju, podršku bubrezima i urinarnom traktu.</li>
+        <li><strong>Tinktura veselke</strong> – prirodni preparat za jačanje imuniteta, otpornosti i opšte vitalnosti organizma.</li>
+        <li><strong>Sikavica (Tinktura sikavice)</strong> – tradicionalna biljna podrška zdravlju i regeneraciji jetre i varenju.</li>
+        <li><strong>SMBK ponuda</strong> – prirodni preparati i praktični proizvodi dostupni na <strong>www.smbk.rs</strong>.</li>
+    </ul>
+    <p style="margin:0; font-size:0.95rem;">
+        🌐 Sajt: <a href="https://www.smbk.rs" target="_blank"><strong>www.smbk.rs</strong></a> &nbsp;|&nbsp;
+        📞 Telefon: <strong>063/252-441</strong> &nbsp;|&nbsp;
+        ✉️ E-mail: <strong>draganipriroda@gmail.com</strong>
+    </p>
+</div>
+""", unsafe_allow_html=True)
