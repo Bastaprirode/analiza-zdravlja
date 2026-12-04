@@ -25,6 +25,71 @@ from prirodni_proizvodi import prirodni_proizvodi
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "natural_remedies.db")
 
+# Katalog vaših ključnih proizvoda sa smbk.rs radi ciljane preporuke i promocije
+SMBK_KATALOG = [
+    {
+        "naziv": "Brezin sok (prirodni sok breze)",
+        "kljucne_rec": ["brez", "bubre", "urin", "mokrać", "detoks", "zglob", "reuma", "tečnost", "otok"],
+        "indikacija": "Prirodna podrška detoksikaciji organizma, funkciji bubrega i urinarnog trakta, izbacivanju viška tečnosti i opštoj vitalnosti.",
+        "upotreba": "Pije se svež/ohlađen u manjim dnevnim dozama prema preporuci na pakovanju, u okviru kurativnog režima.",
+        "link": "https://www.smbk.rs",
+        "oznaka": "Bašta prirode • smbk.rs"
+    },
+    {
+        "naziv": "Tinktura sikavice (Silybum marianum)",
+        "kljucne_rec": ["ast", "alt", "ggt", "bilirubin", "jetr", "holesterol", "ldl", "triglicerid", "masnoć"],
+        "indikacija": "Ciljana biljna podrška za regeneraciju i zaštitu ćelija jetre, žučnih puteva i regulaciju lipidnog profila.",
+        "upotreba": "Uzima se razblažena u malo vode ili čaja pre obroka, uz ishranu rasterećenu masnoća i alkohola.",
+        "link": "https://www.smbk.rs",
+        "oznaka": "Bašta prirode • smbk.rs"
+    },
+    {
+        "naziv": "Tinktura veselke (Phallus impudicus)",
+        "kljucne_rec": ["imunit", "crp", "leukocit", "sedimentacij", "upal", "vitalnost", "oporavak", "zglob"],
+        "indikacija": "Prirodni biljno-gljivni preparat za jačanje otpornosti organizma, smirivanje zapaljenskih procesa i oporavak.",
+        "upotreba": "Koristi se u kapi-režimu prema uputstvu uz redovan unos tečnosti i uravnoteženu ishranu.",
+        "link": "https://www.smbk.rs",
+        "oznaka": "Bašta prirode • smbk.rs"
+    },
+    {
+        "naziv": "SMBK prirodni preparati i kućna/poljoprivredna rešenja",
+        "kljucne_rec": ["glukoz", "šećer", "gvožđ", "hemoglobin", "pritisak", "energij", "zdravlj"],
+        "indikacija": "Kompletan asortiman prirodnih preparata i praktičnih rešenja iz radionice SMBK / Bašta prirode.",
+        "upotreba": "Pogledajte aktuelnu ponudu direktno na sajtu smbk.rs ili nas kontaktirajte za savet.",
+        "link": "https://www.smbk.rs",
+        "oznaka": "SMBK • www.smbk.rs"
+    }
+]
+
+# Dodatni praktični recepti za lekovito bilje i čajeve po oblastima odstupanja
+RECEPTI_PO_OBLASTIMA = {
+    "jetra": (
+        "**Recept – Čajna mešavina za podršku jetri i žuči:** Pomešati jednake delove ploda sikavice (blago izgnječenog), "
+        "korena maslačka i lista artičoke. Jednu supenu kašiku mešavine preliti sa 2,5 dl ključale vode, poklopiti i ostaviti "
+        "da odstoji 15–20 minuta. Procediti i piti mlako 2 puta dnevno (ujutru na prazan stomak i uveče)."
+    ),
+    "bubrezi_urin": (
+        "**Recept – Biljni čaj za urinarni trakt i izbacivanje tečnosti:** Pomešati list breze, kukuruznu svilu i list "
+        "brusnice (ili uve) u odnosu 2:1:1. Dve kašike mešavine preliti sa 4 dl vrele vode, ostaviti 15 minuta poklopljeno, "
+        "procediti i piti tokom dana u manjim gutljajima (uz dovoljan unos čiste vode)."
+    ),
+    "krv_gvozdje": (
+        "**Recept – Tonik za krvnu sliku i prirodni napitak sa vitaminom C:** Jednu kašičicu suvog lista koprive preliti "
+        "sa 2 dl vrele vode, ostaviti 10 minuta i procediti. Po želji dodati sok od pola limuna ili sveže ceđeni sok od cvekle "
+        "i šargarepe radi bolje iskoristivosti gvožđa iz ishrane."
+    ),
+    "secer_lipidi": (
+        "**Recept – Napitak sa cimetom i biljna podrška metabolizmu:** Pola kašičice cejlonskog cimeta i 1 kašičicu "
+        "mlevenog lanenog semena umešati u čašu mlake vode ili jogurta uz obrok, a između obroka piti čaj od lista duda "
+        "ili koprive (uz kontrolu glukoze i lipida)."
+    ),
+    "imunitet_upale": (
+        "**Recept – Imuno čaj od šipurka, koprive i đumbira:** U 3 dl ključale vode staviti 1 kašiku zdrobljenog šipurka "
+        "i 2 kolutića svežeg đumbira, kuvati 5 minuta, skloniti sa vatre, dodati 1 kašičicu koprive i ostaviti još 10 minuta. "
+        "Procediti i piti toplo."
+    )
+}
+
 KATEGORIJE_PARAMETARA = {
     "🩸 Kompletna krvna slika (KKS)": [
         "eritrociti", "hemoglobin", "hematokrit", "mcv", "mch", "mchc", "rdw",
@@ -65,14 +130,13 @@ SINONIMI_PARAMETARA = {
     "crp": "CRP", "ast": "AST", "alt": "ALT", "ggt": "GGT",
     "alp": "Alkalna fosfataza", "urea": "Urea", "kreatinin": "Kreatinin",
     "mokraćna kiselina": "Mokraćna kiselina", "natrijum": "Natrijum",
-    "kalijum": "Kalijum", "kalcijum": "Kalcijum", "magnezijum": "Magnezijum",
+    "kalijum": "Kalijum", "kalcijum": "Kalijum", "magnezijum": "Magnezijum",
     "vitamin d": "Vitamin D", "vitamin b12": "Vitamin B12",
     "tsh": "TSH", "ft3": "FT3", "ft4": "FT4"
 }
 
 
 def _bezbedan_float(vrednost: Any) -> Optional[float]:
-    """Pretvara broj ili prvi broj iz stringa u float bez bacanja ValueError/TypeError."""
     if isinstance(vrednost, (int, float)) and not isinstance(vrednost, bool):
         return float(vrednost)
     if isinstance(vrednost, str):
@@ -86,7 +150,6 @@ def _bezbedan_float(vrednost: Any) -> Optional[float]:
 
 
 def _kratak_naziv(param: str) -> str:
-    """Skraćuje dugačke nazive iz rečnika radi lepšeg prikaza na dugmićima."""
     cist = str(param).strip().strip('"').strip("'")
     if len(cist) <= 45:
         return cist
@@ -117,7 +180,6 @@ def grupisi_sve_parametre() -> Dict[str, List[str]]:
 
 
 def dohvati_opseg(parametar: str, pol: str) -> Optional[Tuple[float, float, str]]:
-    """Bezbedno vraća (min_val, max_val, jedinica) za parametar i pol."""
     if parametar not in referentne_vrednosti:
         return None
 
@@ -305,6 +367,40 @@ def pretrazi_recnik_znanja(recnik: Dict[str, Any], parametar: str, status: str) 
     return jedinstveno
 
 
+def izdvoji_recepte_i_preporucene_proizvode(odstupanja: List[Dict[str, Any]], simptomi: str) -> Tuple[List[str], List[Dict[str, str]]]:
+    """Na osnovu odstupanja i simptoma bira recepte od lekovitog bilja i proizvode sa smbk.rs."""
+    kontekst = " ".join(
+        [o["Parametar"] for o in odstupanja] + [o["status_kod"] for o in odstupanja] + [simptomi or ""]
+    ).lower()
+
+    recepti = []
+    if any(k in kontekst for k in ["ast", "alt", "ggt", "bilirubin", "jetr", "holesterol", "ldl", "triglicerid"]):
+        recepti.append(RECEPTI_PO_OBLASTIMA["jetra"])
+    if any(k in kontekst for k in ["urea", "kreatinin", "mokraćna", "urin", "bubre", "otok"]):
+        recepti.append(RECEPTI_PO_OBLASTIMA["bubrezi_urin"])
+    if any(k in kontekst for k in ["gvožđ", "hemoglobin", "eritrocit", "feritin", "anemij", "umor"]):
+        recepti.append(RECEPTI_PO_OBLASTIMA["krv_gvozdje"])
+    if any(k in kontekst for k in ["glukoz", "hba1c", "insulin", "šećer", "holesterol", "triglicerid"]):
+        recepti.append(RECEPTI_PO_OBLASTIMA["secer_lipidi"])
+    if any(k in kontekst for k in ["crp", "leukocit", "sedimentacij", "imunit", "upal"]):
+        recepti.append(RECEPTI_PO_OBLASTIMA["imunitet_upale"])
+
+    if not recepti and odstupanja:
+        recepti.append(RECEPTI_PO_OBLASTIMA["imunitet_upale"])
+
+    # Odabir preporučenih proizvoda iz SMBK_KATALOG
+    preporuceni_smbk = []
+    for stavka in SMBK_KATALOG[:3]:
+        if any(kw in kontekst for kw in stavka["kljucne_rec"]):
+            preporuceni_smbk.append(stavka)
+
+    # Ako nema specifičnog poklapanja, istakni prva tri glavna proizvoda (Brezin sok, Sikavica, Veselka)
+    if not preporuceni_smbk:
+        preporuceni_smbk = SMBK_KATALOG[:3]
+
+    return recepti, preporuceni_smbk
+
+
 def analiziraj_nalaz(
     uneseni_parametri: Dict[str, float],
     pol: str,
@@ -369,6 +465,7 @@ def analiziraj_nalaz(
                     preporuke_proizvodi.append(f"**{kratak} ({status_kod}):** {item}")
 
     sqlite_dodaci = dohvati_preporuke_iz_sqlite(kljucne_reci_za_db)
+    recepti_bilje, preporuceni_smbk = izdvoji_recepte_i_preporucene_proizvode(odstupanja, simptomi)
     ai_tumacenje = generisi_ai_tumacenje(odstupanja, svi_rezultati, pol, godine, simptomi)
 
     return {
@@ -376,7 +473,10 @@ def analiziraj_nalaz(
         "odstupanja": odstupanja,
         "ishrana": preporuke_ishrana,
         "alternativa": preporuke_alternativa,
+        "recepti_bilje": recepti_bilje,
         "proizvodi": preporuke_proizvodi,
+        "preporuceni_smbk": preporuceni_smbk,
+        "katalog_smbk": SMBK_KATALOG,
         "sqlite_dodaci": sqlite_dodaci,
         "ai_tumacenje": ai_tumacenje
     }
@@ -460,12 +560,13 @@ def generisi_ai_tumacenje(
     if any(k in imena for k in ["urea", "kreatinin", "mokraćna kiselina"]) or any("urin" in k for k in imena):
         blokovi.append(
             "**5. Bubrezi i urinarni trakt:** Odstupanja zahtevaju pojačan unos vode, smanjenje soli i purina (kod povišene mokraćne kiseline), "
-            "kao i biljne čajeve (uva, brusnica, kukuruzna svila, breza)."
+            "kao i biljne čajeve i prirodni sok breze (brezin sok)."
         )
 
     if any(k in imena for k in ["crp", "leukociti", "sedimentacija"]):
         blokovi.append(
-            "**6. Zapaljenski markeri:** Povišeni leukociti, CRP ili sedimentacija ukazuju na upalni proces; potreban je lekarski pregled."
+            "**6. Zapaljenski markeri:** Povišeni leukociti, CRP ili sedimentacija ukazuju na upalni proces; potreban je lekarski pregled "
+            "i prirodna podrška imunitetu (npr. tinktura veselke)."
         )
 
     if len(blokovi) == 1:
@@ -476,7 +577,7 @@ def generisi_ai_tumacenje(
     blokovi.append(
         "\n**📋 Predlog sledećih koraka:**\n"
         "- Konsultujte izabranog lekara radi kliničke procene.\n"
-        "- Primenjujte predloženu ishranu i prirodne preparate uz praćenje nalaza."
+        "- Primenjujte predloženu ishranu, biljne recepte i prirodne preparate uz praćenje nalaza."
     )
 
     return "\n\n".join(blokovi)
@@ -555,13 +656,23 @@ def generisi_pdf_izvestaj(
         for item in rezultat_analize["ishrana"]:
             story.append(Paragraph("• " + item.replace("**", ""), body_style))
 
-    if rezultat_analize["alternativa"] or rezultat_analize["proizvodi"]:
-        story.append(Paragraph("4. Prirodna medicina i biljni preparati", h2_style))
-        for item in (rezultat_analize["alternativa"] + rezultat_analize["proizvodi"]):
+    if rezultat_analize.get("recepti_bilje") or rezultat_analize["alternativa"]:
+        story.append(Paragraph("4. Lekovito bilje i recepti", h2_style))
+        for item in rezultat_analize.get("recepti_bilje", []):
+            story.append(Paragraph("• " + item.replace("**", ""), body_style))
+        for item in rezultat_analize["alternativa"]:
+            story.append(Paragraph("• " + item.replace("**", ""), body_style))
+
+    if rezultat_analize["proizvodi"] or rezultat_analize.get("preporuceni_smbk"):
+        story.append(Paragraph("5. Prirodni proizvodi – Bašta prirode / SMBK (www.smbk.rs)", h2_style))
+        for p in rezultat_analize.get("preporuceni_smbk", []):
+            story.append(Paragraph(f"• {p['naziv']}: {p['indikacija']} ({p['link']})", body_style))
+        for item in rezultat_analize["proizvodi"]:
             story.append(Paragraph("• " + item.replace("**", ""), body_style))
 
     story.append(Spacer(1, 14))
     story.append(Paragraph(
+        "<b>Bašta prirode / SMBK</b> | Web: www.smbk.rs | Tel: 063/252-441 | Email: draganipriroda@gmail.com<br/>"
         "<i>Napomena: Ovaj izveštaj je informativnog i edukativnog karaktera i ne zamenjuje pregled lekara niti zvaničnu medicinsku dijagnozu.</i>",
         body_style
     ))
