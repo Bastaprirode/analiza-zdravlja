@@ -3,6 +3,7 @@ import re
 from datetime import datetime, timedelta
 from typing import Dict, Any, List, Tuple, Optional
 
+from tumacenja_parametara import dohvati_detaljno_tumacenje
 from lis_referentne_baze import (
     LIS_PARAMETRI_REF,
     LIS_KVALITATIVNI_URIN,
@@ -251,9 +252,26 @@ def analiziraj_nalaz(
 
     datum_kontrole = (datetime.now() + timedelta(days=30)).strftime("%d.%m.%Y.")
 
+    detaljna_tumacenja = []
+    for o in odstupanja:
+        dt = dohvati_detaljno_tumacenje(o["parametar"])
+        smer = "SNIŽENO (Ispod referentnog opsega)" if "Ispod" in o["status"] else "POVIŠENO (Iznad referentnog opsega)"
+        detaljna_tumacenja.append({
+            "parametar": o["parametar"],
+            "vrednost": o["vrednost"],
+            "jedinica": o["jedinica"],
+            "referentni_opseg": o["referentni_opseg"],
+            "smer": smer,
+            "sta_je": dt["sta_je"],
+            "znacenje_smera": dt["nisko"] if "Ispod" in o["status"] else dt["visoko"],
+            "uzroci": dt["uzroci"],
+            "resavanje": dt["resavanje"],
+        })
+
     return {
         "svi_rezultati": svi_rezultati,
         "odstupanja": odstupanja,
+        "detaljna_tumacenja": detaljna_tumacenja,
         "indeksi": indeksi,
         "upozorenja_lekovi": upozorenja_lekovi,
         "ai_tumacenje": tumacenje,
@@ -321,6 +339,14 @@ def generisi_pdf_izvestaj(
         linije.append(
             f"- {r['parametar']}: {r['vrednost']} {r['jedinica']} (Ref: {r['referentni_opseg']}) -> {r['status']}"
         )
+    if rezultat_analize.get("detaljna_tumacenja"):
+        linije.append("-" * 60)
+        linije.append("DETALJNO TUMAČENJE ODSTUPANJA:")
+        for dt in rezultat_analize["detaljna_tumacenja"]:
+            linije.append(f"* {dt['parametar']} ({dt['vrednost']} {dt['jedinica']}) - {dt['smer']}")
+            linije.append(f"  Sta znaci: {dt['znacenje_smera']}")
+            linije.append(f"  Moguci uzroci: {dt['uzroci']}")
+            linije.append(f"  Nacin resavanja: {dt['resavanje']}")
 
     sadrzaj = "\n".join(linije).encode("utf-8")
     try:

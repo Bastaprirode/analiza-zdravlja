@@ -365,6 +365,19 @@ with rezim_tabs[0]:
             st.markdown(rezultat["ai_tumacenje"])
             st.markdown('</div>', unsafe_allow_html=True)
 
+            if rezultat.get("detaljna_tumacenja"):
+                st.markdown("### 🔍 Detaljno tumačenje odstupajućih parametara (šta znači, uzroci i rešavanje)")
+                for dt in rezultat["detaljna_tumacenja"]:
+                    with st.container(border=True):
+                        st.markdown(
+                            f"#### {dt['parametar']}: **{dt['vrednost']} {dt['jedinica']}** "
+                            f"*(Ref: {dt['referentni_opseg']}) — {dt['smer']}*"
+                        )
+                        st.markdown(f"**Šta predstavlja parametar:** {dt['sta_je']}")
+                        st.markdown(f"**Šta znači kada je odstupanje u ovom smeru:** {dt['znacenje_smera']}")
+                        st.markdown(f"**Mogući uzroci:** {dt['uzroci']}")
+                        st.markdown(f"**Način rešavanja i preporuke:** {dt['resavanje']}")
+
             st.markdown("### 🌿 Personalizovane preporuke na osnovu vašeg nalaza")
             r_tab1, r_tab2, r_tab3, r_tab4 = st.tabs([
                 "🥗 Ishrana i saveti",
