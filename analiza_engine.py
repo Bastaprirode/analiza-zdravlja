@@ -34,7 +34,7 @@ SMBK_KATALOG = [
         "kljucne_rec": ["brez", "bubre", "urin", "mokrać", "mokrac", "detoks", "zglob", "reuma", "tečnost", "otok", "egfr", "kreatinin", "urea"],
         "indikacija": "Prirodna podrška detoksikaciji organizma, funkciji bubrega i urinarnog trakta, izbacivanju viška tečnosti i opštoj vitalnosti.",
         "upotreba": "Pije se svež ili blago rashlađen (2–3 dl dnevno u kurativnom ciklusu od 20 dana).",
-        "link": "https://www.smbk.rs/prodavnica/",
+        "link": "https://smbk.rs/proizvod/prirodni-sok-bele-breze/",
         "oznaka": "Bašta prirode • smbk.rs"
     },
     {
@@ -44,7 +44,7 @@ SMBK_KATALOG = [
         "kljucne_rec": ["ast", "alt", "ggt", "bilirubin", "jetr", "holesterol", "ldl", "triglicerid", "masnoć", "de ritis", "lipid"],
         "indikacija": "Ciljana biljna podrška za regeneraciju i zaštitu ćelija jetre, žučnih puteva i regulaciju masnoća u krvi.",
         "upotreba": "20–30 kapi razblaženo u malo vode ili čaja 2–3 puta dnevno pre obroka.",
-        "link": "https://www.smbk.rs/prodavnica/",
+        "link": "https://smbk.rs/proizvod/tinktura-semena-sikavice/",
         "oznaka": "Bašta prirode • smbk.rs"
     },
     {
@@ -54,7 +54,7 @@ SMBK_KATALOG = [
         "kljucne_rec": ["imunit", "crp", "leukocit", "sedimentacij", "upal", "vitalnost", "oporavak", "zglob", "kardio"],
         "indikacija": "Prirodni preparat za snažno jačanje imuniteta, smirivanje zapaljenskih procesa, podršku krvnim sudovima i oporavak.",
         "upotreba": "Koristi se po 1 kafena kašičica 1–2 puta dnevno pre jela uz redovan unos vode.",
-        "link": "https://www.smbk.rs/prodavnica/",
+        "link": "https://smbk.rs/proizvod/tinktura-gljive-veselka-phallus-impudicus/",
         "oznaka": "Bašta prirode • smbk.rs"
     },
     {
@@ -75,14 +75,14 @@ PAKETI_KURE = {
         "sastav": "Tinktura semena sikavice + Brezin sok 5L",
         "opis": "Sinergijska kombinacija silimarina iz sikavice i prirodnog soka breze za dubinsko čišćenje jetre i snižavanje triglicerida i LDL holesterola.",
         "promo_kod": "ZDRAVLJE10",
-        "link": "https://www.smbk.rs/prodavnica/"
+        "link": "https://smbk.rs/shop/"
     },
     "imunitet_detoks": {
         "naziv": "Paket za imunitet, otpornost i detoksikaciju (30 dana)",
         "sastav": "Tinktura gljive Veselka + Brezin sok 5L",
         "opis": "Kompletna prirodna podrška kod povišenih zapaljenskih markera, pada energije i oporavka organizma.",
         "promo_kod": "ZDRAVLJE10",
-        "link": "https://www.smbk.rs/prodavnica/"
+        "link": "https://smbk.rs/shop/"
     }
 }
 
