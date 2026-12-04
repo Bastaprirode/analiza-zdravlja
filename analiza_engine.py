@@ -910,9 +910,8 @@ def generisi_pdf_izvestaj(
     rezultat_analize: Dict[str, Any],
 ) -> bytes:
     """
-    Generiše kompletan, uredan PDF izveštaj sa podrškom za srpska slova (UTF-8 TTF font),
-    osnovnim podacima, AI/LIS zaključkom, pregledom parametara, detaljnim tumačenjem odstupanja,
-    jelovnikom, spiskom za kupovinu, biljnim receptima/preporukama i preporukama preparata.
+    Generiše validan PDF izveštaj u fpdf2 (sa TTF fontom za srpska slova bez zastarelog uni=True,
+    i sigurnim fallback-om na čist Helvetica PDF koji uvek počinje sa %PDF-).
     """
     def _pronadji_font() -> Optional[str]:
         kandidati = [
@@ -929,37 +928,52 @@ def generisi_pdf_izvestaj(
 
     def _ocisti_tekst(txt: Any) -> str:
         s = str(txt or "")
-        s = s.replace("**", "").replace("__", "").replace("`", "")
-        return s.strip()
+        s = s.replace("**", "").replace("__", "").replace("`", "").replace("\r", " ")
+        return " ".join(s.split())
 
-    def _bezbedno_za_pdf(txt: str, ima_ttf: bool) -> str:
-        if ima_ttf:
-            return txt
+    def _transliterisi(txt: str) -> str:
         zamene = {
             "č": "c", "ć": "c", "ž": "z", "š": "s", "đ": "dj",
             "Č": "C", "Ć": "C", "Ž": "Z", "Š": "S", "Đ": "Dj",
             "–": "-", "—": "-", "→": "->", "•": "*", "✅": "[OK]", "🔴": "[!]", "⚠️": "[!]",
+            "🛒": "", "🍵": "", "🌿": "", "🌟": "", "📦": "", "📚": "", "🎁": "",
         }
         for k, v in zamene.items():
             txt = txt.replace(k, v)
         return txt.encode("latin-1", "replace").decode("latin-1")
+
+    def _prelomi_duge_reci(linija: str, max_len: int = 55) -> str:
+        if not linija:
+            return " "
+        reci = linija.split(" ")
+        nove = []
+        for r in reci:
+            if len(r) > max_len:
+                nove.extend([r[i:i + max_len] for i in range(0, len(r), max_len)])
+            else:
+                nove.append(r)
+        rez = " ".join(nove).strip()
+        return rez if rez else " "
 
     linije: List[str] = [
         "ANALIZA ZDRAVLJA - KOMPLETAN IZVEŠTAJ",
         f"Ime i prezime: {_ocisti_tekst(ime_pacijenta) or 'Nije navedeno'}",
         f"Pol: {_ocisti_tekst(pol)} | Godine: {godine}",
         f"Predloženi datum kontrole: {_ocisti_tekst(rezultat_analize.get('datum_kontrole', '-'))}",
-        "=" * 64,
+        "=" * 60,
         "SAŽETAK I ZAKLJUČAK ANALIZE:",
     ]
 
-    ai_txt = _ocisti_tekst(rezultat_analize.get("ai_tumacenje", ""))
-    if ai_txt:
-        linije.extend(ai_txt.splitlines())
+    ai_txt = str(rezultat_analize.get("ai_tumacenje", "") or "")
+    if ai_txt.strip():
+        for raw_l in ai_txt.splitlines():
+            oc = _ocisti_tekst(raw_l)
+            if oc:
+                linije.append(oc)
 
     svi_rez = rezultat_analize.get("svi_rezultati", [])
     if svi_rez:
-        linije.append("-" * 64)
+        linije.append("-" * 60)
         linije.append("PREGLED ANALIZIRANIH PARAMETARA:")
         for r in svi_rez:
             linije.append(
@@ -969,7 +983,7 @@ def generisi_pdf_izvestaj(
 
     det_tum = rezultat_analize.get("detaljna_tumacenja", [])
     if det_tum:
-        linije.append("-" * 64)
+        linije.append("-" * 60)
         linije.append("DETALJNO TUMAČENJE ODSTUPANJA:")
         for dt in det_tum:
             linije.append(
@@ -983,7 +997,7 @@ def generisi_pdf_izvestaj(
     if isinstance(jelovnik, dict):
         dani = jelovnik.get("dani", [])
         if dani:
-            linije.append("-" * 64)
+            linije.append("-" * 60)
             linije.append("PREPORUČENI JELOVNIK:")
             for d in dani:
                 if isinstance(d, (list, tuple)) and len(d) >= 4:
@@ -993,12 +1007,12 @@ def generisi_pdf_izvestaj(
                     )
         kupovina = jelovnik.get("lista_kupovina", [])
         if kupovina:
-            linije.append("  Spisak namirnica za kupovinu: " + ", ".join(_ocisti_tekst(x) for x in kupovina))
+            linije.append("  Spisak namirnica za kupovinu: " + ", ".join(_ocisti_tekst(x) for x in kupovina if _ocisti_tekst(x)))
 
     recepti = rezultat_analize.get("recepti_bilje", [])
     alternativa = rezultat_analize.get("alternativa", [])
     if recepti or alternativa:
-        linije.append("-" * 64)
+        linije.append("-" * 60)
         linije.append("FITOTERAPIJA I LEKOVITO BILJE:")
         for rec in recepti:
             linije.append(f"  - Recept: {_ocisti_tekst(rec)}")
@@ -1009,7 +1023,7 @@ def generisi_pdf_izvestaj(
     paket_kura = rezultat_analize.get("paket_kura")
     proizvodi = rezultat_analize.get("proizvodi", [])
     if preporuceni_smbk or paket_kura or proizvodi:
-        linije.append("-" * 64)
+        linije.append("-" * 60)
         linije.append("PREPORUČENI PRIRODNI PREPARATI:")
         for prod in preporuceni_smbk:
             if isinstance(prod, dict):
@@ -1025,39 +1039,66 @@ def generisi_pdf_izvestaj(
         for pr in proizvodi:
             linije.append(f"  - {_ocisti_tekst(pr)}")
 
+    # Pokusaj 1: fpdf2 sa TTF fontom (bez zastarelog uni=True)
+    ttf_path = _pronadji_font()
+    if ttf_path:
+        try:
+            from fpdf import FPDF  # type: ignore
+            pdf = FPDF()
+            pdf.set_auto_page_break(auto=True, margin=12)
+            pdf.add_page()
+            pdf.add_font("SrpskiPDF", "", ttf_path)
+            pdf.set_font("SrpskiPDF", size=9)
+            for l in linije:
+                pdf.multi_cell(0, 5, _prelomi_duge_reci(l))
+            raw = pdf.output()
+            pdf_bytes = bytes(raw) if isinstance(raw, (bytes, bytearray)) else str(raw).encode("latin-1", "replace")
+            if pdf_bytes.startswith(b"%PDF-"):
+                return pdf_bytes
+        except Exception:
+            pass
+
+    # Pokusaj 2: siguran fpdf2 sa ugrađenim Helvetica fontom i transliteracijom
     try:
         from fpdf import FPDF  # type: ignore
         pdf = FPDF()
         pdf.set_auto_page_break(auto=True, margin=12)
         pdf.add_page()
-        ttf_path = _pronadji_font()
-        ima_ttf = False
-        if ttf_path:
-            try:
-                pdf.add_font("SrpskiPDF", "", ttf_path, uni=True)
-                pdf.set_font("SrpskiPDF", size=9)
-                ima_ttf = True
-            except Exception:
-                pdf.set_font("Helvetica", size=9)
-                ima_ttf = False
-        else:
-            pdf.set_font("Helvetica", size=9)
-
+        pdf.set_font("Helvetica", size=9)
         for l in linije:
-            bezb = _bezbedno_za_pdf(l, ima_ttf)
-            # Razbijamo previše dugačke reči bez razmaka da multi_cell nikad ne baci grešku
-            delovi = bezb.split(" ")
-            popravljeni = []
-            for d in delovi:
-                if len(d) > 65:
-                    popravljeni.extend([d[i:i+65] for i in range(0, len(d), 65)])
-                else:
-                    popravljeni.append(d)
-            pdf.multi_cell(0, 5, " ".join(popravljeni))
-
-        out = pdf.output(dest="S")
-        if isinstance(out, (bytes, bytearray)):
-            return bytes(out)
-        return str(out).encode("latin-1", "replace")
+            bezb = _transliterisi(_prelomi_duge_reci(l))
+            pdf.multi_cell(0, 5, bezb)
+        raw = pdf.output()
+        pdf_bytes = bytes(raw) if isinstance(raw, (bytes, bytearray)) else str(raw).encode("latin-1", "replace")
+        if pdf_bytes.startswith(b"%PDF-"):
+            return pdf_bytes
     except Exception:
-        return "\n".join(linije).encode("utf-8")
+        pass
+
+    # Pokusaj 3: minimalni validan PDF ako bilo šta drugo zakaže
+    safe_lines = [_transliterisi(_prelomi_duge_reci(l, 50)).replace("(", "[").replace(")", "]") for l in linije[:80]]
+    text_ops = ["BT", "/F1 9 Tf", "40 780 Td", "12 TL"]
+    for idx_l, sl in enumerate(safe_lines):
+        if idx_l == 0:
+            text_ops.append(f"({sl}) Tj")
+        else:
+            text_ops.append(f"T* ({sl}) Tj")
+    text_ops.append("ET")
+    stream_data = "\n".join(text_ops).encode("latin-1", "replace")
+    obj1 = b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+    obj2 = b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+    obj3 = b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n"
+    obj4 = b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
+    obj5 = f"5 0 obj\n<< /Length {len(stream_data)} >>\nstream\n".encode("latin-1") + stream_data + b"\nendstream\nendobj\n"
+    header = b"%PDF-1.4\n"
+    offsets = []
+    cur = len(header)
+    for o in [obj1, obj2, obj3, obj4, obj5]:
+        offsets.append(cur)
+        cur += len(o)
+    xref_pos = cur
+    xref = [f"xref\n0 6\n0000000000 65535 f \n".encode("latin-1")]
+    for off in offsets:
+        xref.append(f"{off:010d} 00000 n \n".encode("latin-1"))
+    trailer = f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("latin-1")
+    return header + b"".join([obj1, obj2, obj3, obj4, obj5]) + b"".join(xref) + trailer
