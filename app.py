@@ -1,3 +1,4 @@
+import os
 import streamlit as st
 import pandas as pd
 from analiza_engine import (
@@ -10,6 +11,11 @@ from analiza_engine import (
     generisi_pdf_izvestaj,
     SMBK_KATALOG,
     SIMPTOMI_VODIC
+)
+from vezbe_lokomotorni import (
+    PROGRAMI_VEZBI,
+    predlozi_program_po_simptomima,
+    dohvati_program_vezbi
 )
 
 st.set_page_config(
@@ -52,6 +58,14 @@ st.markdown("""
         border-radius: 8px;
         margin-bottom: 0.8rem;
         color: #3E2723;
+    }
+    .danger-card {
+        background-color: #FFEBEE;
+        border-left: 5px solid #C62828;
+        padding: 0.9rem 1.2rem;
+        border-radius: 8px;
+        margin-bottom: 0.8rem;
+        color: #4E1111;
     }
     .promo-banner {
         background: linear-gradient(135deg, #E8F5E9 0%, #F1F8E9 100%);
@@ -107,7 +121,7 @@ def dohvati_validne_kodove() -> set:
 st.markdown("""
 <div class="main-header">
     <h1>🌿 ANALIZA ZDRAVLJA – Online savetovalište</h1>
-    <p>Kompletna laboratorijska procena, zdravstveni indeksi, uporedni pregled nalaza, 7-dnevni jelovnik, lekovito bilje i prirodni preparati (www.smbk.rs).</p>
+    <p>Kompletna laboratorijska procena, zdravstveni indeksi, uporedni pregled nalaza, 7-dnevni jelovnik, lekovito bilje, plan vežbi sa ilustracijama i prirodni preparati (www.smbk.rs).</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -125,7 +139,7 @@ with st.sidebar:
 
     simptomi = st.text_area(
         "Tegobe, simptomi ili lekovi koje već pijete:",
-        placeholder="Npr. umor, povišen pritisak, pijem aspirin / metformin / euthyrox...",
+        placeholder="Npr. umor, diskus hernija, išijas, stenoza, pijem aspirin / metformin...",
         height=105
     )
 
@@ -140,14 +154,15 @@ with st.sidebar:
         st.rerun()
 
     st.info(
-        "**Medicinska napomena:** Rezultati i preporuke služe u edukativne i preventivne svrhe "
-        "i ne predstavljaju zvaničnu medicinsku dijagnozu."
+        "**Medicinska napomena:** Rezultati, vežbe i preporuke služe u edukativne i preventivne svrhe "
+        "i ne predstavljaju zvaničnu medicinsku dijagnozu niti zamenu za pregled lekara."
     )
 
 rezim_tabs = st.tabs([
     "🧪 1. Analiza laboratorijskog nalaza",
-    "📈 2. Uporedi stari i novi nalaz (Praćenje napretka)",
-    "🩺 3. Nemam nalaz – Vodič po simptomima"
+    "📈 2. Uporedi stari i novi nalaz",
+    "🩺 3. Vodič po simptomima",
+    "🦴 4. Plan vežbi (Lokomotorni aparat)"
 ])
 
 # =========================================================
@@ -229,19 +244,22 @@ with rezim_tabs[0]:
     with st.expander("💳 Plaćanje pristupa analizi putem IPS QR koda (RSD) i kod pristupa", expanded=not st.session_state["pristup_otkljucan"]):
         col_qr1, col_qr2 = st.columns([1, 2])
         with col_qr1:
-            st.image("ips_qr.png", caption="Skenirajte IPS QR kod u mBanking aplikaciji (RSD)", width=220)
+            if os.path.exists("ips_qr.png"):
+                st.image("ips_qr.png", caption="Skenirajte IPS QR kod u mBanking aplikaciji (800,00 RSD)", width=220)
+            else:
+                st.info("IPS QR slika (`ips_qr.png`) još nije otpremljena u repozitorijum.")
         with col_qr2:
             st.markdown("""
             **Uputstvo za uplatu u dinarima (RSD):**
             1. Otvorite aplikaciju svoje banke (**mBanking**) i izaberite **IPS skeniraj / Plati**.
-            2. Skenirajte QR kod levo i potvrdite uplatu u dinarima.
-            3. Unesite dobijeni **kod pristupa** ispod i kliknite **Potvrdi kod pristupa** (ili za pomoć kontaktirajte **063/252-441** / **draganipriroda@gmail.com**).
+            2. Skenirajte QR kod levo (iznos **800,00 RSD**, primalac **Dragan Ljubisavljević, Jagodina**, račun **265-0000000658639-41**).
+            3. Nakon uplate javite se na **063/252-441** ili **draganipriroda@gmail.com** za dobijanje koda pristupa, zatim unesite kod ispod.
             """)
             col_kod1, col_kod2 = st.columns([2, 1])
             with col_kod1:
                 uneseni_kod = st.text_input(
                     "Kod pristupa:",
-                    placeholder="Unesite kod pristupa...",
+                    placeholder="Unesite kod pristupa (npr. AZ-1001)...",
                     key="kod_pristupa_input"
                 )
             with col_kod2:
@@ -479,6 +497,72 @@ with rezim_tabs[2]:
         """,
         unsafe_allow_html=True
     )
+
+# =========================================================
+# REŽIM 4: PLAN VEŽBI ZA LOKOMOTORNI APARAT (ILUSTRACIJE)
+# =========================================================
+with rezim_tabs[3]:
+    st.subheader("🦴 Plan vežbi za lokomotorni aparat sa ilustracijama")
+    st.write(
+        "Izaberite tegobu lokomotornog sistema (kičma, diskus hernija, stenoza spinalnog kanala, išijas, vrat ili zglobovi) "
+        "za prikaz ciljanih vežbi sa šematskim ilustracijama, doziranjem i merama opreza."
+    )
+
+    lista_programa = list(PROGRAMI_VEZBI.keys())
+    predlozeni = predlozi_program_po_simptomima(simptomi)
+    default_idx = lista_programa.index(predlozeni) if predlozeni in lista_programa else 0
+
+    odabrani_program = st.selectbox(
+        "Izaberite tegobu / regiju:",
+        lista_programa,
+        index=default_idx,
+        key="odabrani_program_vezbi"
+    )
+
+    program = dohvati_program_vezbi(odabrani_program)
+    if program:
+        st.markdown(
+            f'<div class="metric-card"><strong>O programu:</strong> {program["opis"]}</div>',
+            unsafe_allow_html=True
+        )
+
+        col_warn1, col_warn2 = st.columns(2)
+        with col_warn1:
+            st.markdown(
+                f'<div class="warning-card"><strong>⚠️ Pravilo izvođenja:</strong> {program["opsta_napomena"]}</div>',
+                unsafe_allow_html=True
+            )
+        with col_warn2:
+            st.markdown(
+                f'<div class="danger-card"><strong>🚨 Kada hitno kod lekara:</strong> {program["crvene_zastavice"]}</div>',
+                unsafe_allow_html=True
+            )
+
+        with st.expander("🚫 Pokreti i opterećenja koje treba izbegavati", expanded=False):
+            for stavka_izb in program.get("izbegavati", []):
+                st.markdown(f"- ❌ {stavka_izb}")
+
+        st.markdown("#### 📋 Preporučene vežbe i ilustracije:")
+        for idx_v, vezba in enumerate(program.get("vezbe", []), start=1):
+            with st.container(border=True):
+                col_v1, col_v2 = st.columns([1.15, 1.35])
+                with col_v1:
+                    img_path = vezba.get("ilustracija", "")
+                    if img_path and os.path.exists(img_path):
+                        st.image(img_path, use_container_width=True)
+                    else:
+                        st.info(f"Ilustracija nije pronađena na putanji: `{img_path}`")
+                with col_v2:
+                    st.markdown(f"### {idx_v}. {vezba['naziv']}")
+                    st.caption(f"Faza: **{vezba['faza']}** | Doziranje: **{vezba['doziranje']}**")
+                    st.markdown(f"**Kako se izvodi:** {vezba['uputstvo']}")
+
+        # Preporuka prirodne podrške za zglobove / kičmu
+        st.markdown("#### 🌿 Dodatna prirodna podrška iz Bašte prirode / SMBK:")
+        st.info(
+            "Uz ciljane vežbe i rasterećenje, za podršku zglobovima, hrskavici i smirivanje zapaljenskih procesa "
+            "pogledajte **Tinkturu gljive Veselka** i **Brezin sok (5L)** na [www.smbk.rs](https://www.smbk.rs)."
+        )
 
 # ---------------------------------------------------------
 # TRAJNI REKLAMNI BLOK ZA PROIZVODE SA SMBK.RS
