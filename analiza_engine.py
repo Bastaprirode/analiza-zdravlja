@@ -16,10 +16,8 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from dotenv import load_dotenv
 
-# Učitavanje .env fajla ako postoji
 load_dotenv()
 
-# Uvoz postojećih baza znanja
 from referentne_vrednosti import referentne_vrednosti
 from ishrana import ishrana
 from alternativna_medicina import alternativna_medicina
@@ -27,32 +25,28 @@ from prirodni_proizvodi import prirodni_proizvodi
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "natural_remedies.db")
 
-
-# ---------------------------------------------------------
-# 1. KATEGORIZACIJA PARAMETARA ZA PREGLEDAN WEB UNOS
-# ---------------------------------------------------------
 KATEGORIJE_PARAMETARA = {
     "🩸 Kompletna krvna slika (KKS)": [
-        "Eritrociti", "Hemoglobin", "Hematokrit", "MCV", "MCH", "MCHC", "RDW",
-        "Leukociti", "Neutrofili", "Limfociti", "Monociti", "Eozinofili", "Bazofili",
-        "Trombociti", "MPV", "Sedimentacija"
+        "eritrociti", "hemoglobin", "hematokrit", "mcv", "mch", "mchc", "rdw",
+        "leukociti", "neutrofili", "limfociti", "monociti", "eozinofili", "bazofili",
+        "trombociti", "mpv", "sedimentacija"
     ],
     "🧪 Biohemija, šećer i lipidi": [
-        "Glukoza", "HbA1c", "Insulin", "Holesterol", "HDL", "LDL", "Trigliceridi",
-        "Ukupni proteini", "Albumin", "CRP", "Fibrinogen", "Gvožđe", "Feritin", "TIBC", "UIBC"
+        "glukoza", "hba1c", "insulin", "holesterol", "hdl", "ldl", "trigliceridi",
+        "ukupni proteini", "albumin", "crp", "fibrinogen", "gvožđe", "gvozdje", "feritin", "tibc", "uibc"
     ],
     "🫀 Jetra, bubrezi i pankreas": [
-        "AST", "ALT", "GGT", "Alkalna fosfataza", "Ukupni bilirubin", "Direktni bilirubin",
-        "Urea", "Kreatinin", "Mokraćna kiselina", "Amilaza", "Lipaza", "LDH", "CK"
+        "ast", "alt", "ggt", "alkalna fosfataza", "ukupni bilirubin", "direktni bilirubin",
+        "urea", "kreatinin", "mokraćna kiselina", "mokracna kiselina", "amilaza", "lipaza", "ldh", "ck"
     ],
     "⚡ Elektroliti, vitamini i hormoni": [
-        "Natrijum", "Kalijum", "Hloridi", "Kalcijum", "Magnezijum", "Fosfor", "Cink",
-        "Vitamin D", "Vitamin B12", "Folna kiselina", "TSH", "FT3", "FT4"
+        "natrijum", "kalijum", "hloridi", "kalcijum", "magnezijum", "fosfor", "cink",
+        "vitamin d", "vitamin b12", "folna kiselina", "tsh", "ft3", "ft4"
     ],
     "💧 Analiza mokraće (Urin)": [
-        "Specifična težina urina", "pH urina", "Proteini u urinu", "Glukoza u urinu",
-        "Ketoni u urinu", "Bilirubin u urinu", "Urobilinogen", "Nitriti u urinu",
-        "Leukociti u urinu", "Eritrociti u urinu", "Bakterije u urinu", "Sluz u urinu", "Kristali u urinu"
+        "specifična težina", "specificna tezina", "ph urina", "proteini u urinu", "glukoza u urinu",
+        "ketoni u urinu", "bilirubin u urinu", "urobilinogen", "nitriti u urinu",
+        "leukociti u urinu", "eritrociti u urinu", "bakterije u urinu", "sluz u urinu", "kristali u urinu", "urin"
     ]
 }
 
@@ -65,43 +59,51 @@ SINONIMI_PARAMETARA = {
     "plt": "Trombociti", "trombociti": "Trombociti", "tr": "Trombociti",
     "se": "Sedimentacija", "sedimentacija": "Sedimentacija", "esr": "Sedimentacija",
     "glu": "Glukoza", "glukoza": "Glukoza", "secer": "Glukoza", "šećer": "Glukoza",
-    "hba1c": "HbA1c", "glikozilirani hemoglobin": "HbA1c",
-    "chol": "Holesterol", "holesterol": "Holesterol", "ukupni holesterol": "Holesterol",
-    "hdl": "HDL", "hdl holesterol": "HDL",
-    "ldl": "LDL", "ldl holesterol": "LDL",
-    "tg": "Trigliceridi", "trig": "Trigliceridi", "trigliceridi": "Trigliceridi",
-    "fe": "Gvožđe", "gvozdje": "Gvožđe", "gvožđe": "Gvožđe", "sideremija": "Gvožđe",
-    "ferritin": "Feritin", "feritin": "Feritin",
-    "crp": "CRP", "c-reaktivni protein": "CRP",
-    "ast": "AST", "sgot": "AST",
-    "alt": "ALT", "sgpt": "ALT",
-    "ggt": "GGT", "gama gt": "GGT",
-    "alp": "Alkalna fosfataza", "alkalna fosfataza": "Alkalna fosfataza",
-    "bil": "Ukupni bilirubin", "bilirubin ukupni": "Ukupni bilirubin", "ukupni bilirubin": "Ukupni bilirubin",
-    "urea": "Urea",
-    "crea": "Kreatinin", "kreatinin": "Kreatinin",
-    "ua": "Mokraćna kiselina", "acidum uricum": "Mokraćna kiselina", "mokracna kiselina": "Mokraćna kiselina",
-    "na": "Natrijum", "natrijum": "Natrijum",
-    "k": "Kalijum", "kalijum": "Kalijum",
-    "ca": "Kalcijum", "kalcijum": "Kalcijum",
-    "mg": "Magnezijum", "magnezijum": "Magnezijum",
-    "vit d": "Vitamin D", "vitamin d": "Vitamin D", "25-oh vitamin d": "Vitamin D",
-    "vit b12": "Vitamin B12", "vitamin b12": "Vitamin B12",
-    "tsh": "TSH", "ft3": "FT3", "ft4": "FT4",
-    "ph": "pH urina", "specifična težina": "Specifična težina urina", "specificna tezina": "Specifična težina urina"
+    "hba1c": "HbA1c", "chol": "Holesterol", "holesterol": "Holesterol",
+    "hdl": "HDL", "ldl": "LDL", "tg": "Trigliceridi", "trigliceridi": "Trigliceridi",
+    "fe": "Gvožđe", "gvozdje": "Gvožđe", "gvožđe": "Gvožđe", "feritin": "Feritin",
+    "crp": "CRP", "ast": "AST", "alt": "ALT", "ggt": "GGT",
+    "alp": "Alkalna fosfataza", "urea": "Urea", "kreatinin": "Kreatinin",
+    "mokraćna kiselina": "Mokraćna kiselina", "natrijum": "Natrijum",
+    "kalijum": "Kalijum", "kalcijum": "Kalcijum", "magnezijum": "Magnezijum",
+    "vitamin d": "Vitamin D", "vitamin b12": "Vitamin B12",
+    "tsh": "TSH", "ft3": "FT3", "ft4": "FT4"
 }
 
 
+def _bezbedan_float(vrednost: Any) -> Optional[float]:
+    """Pretvara broj ili prvi broj iz stringa u float bez bacanja ValueError/TypeError."""
+    if isinstance(vrednost, (int, float)) and not isinstance(vrednost, bool):
+        return float(vrednost)
+    if isinstance(vrednost, str):
+        m = re.search(r"-?\d+(?:[.,]\d+)?", vrednost.strip())
+        if m:
+            try:
+                return float(m.group(0).replace(",", "."))
+            except ValueError:
+                return None
+    return None
+
+
+def _kratak_naziv(param: str) -> str:
+    """Skraćuje dugačke nazive iz rečnika radi lepšeg prikaza na dugmićima."""
+    cist = str(param).strip().strip('"').strip("'")
+    if len(cist) <= 45:
+        return cist
+    prvi_deo = re.split(r'[:("]', cist)[0].strip()
+    return prvi_deo[:45] if prvi_deo else cist[:45]
+
+
 def grupisi_sve_parametre() -> Dict[str, List[str]]:
-    """Spaja sve parametre iz referentne_vrednosti.py u uredne kategorije."""
     svi_kljucevi = list(referentne_vrednosti.keys())
     rezultat = {kat: [] for kat in KATEGORIJE_PARAMETARA}
     ostali = []
 
     for param in svi_kljucevi:
+        p_low = str(param).lower()
         dodat = False
-        for kat, lista in KATEGORIJE_PARAMETARA.items():
-            if any(p.lower() == param.lower() for p in lista):
+        for kat, kljucne_reci in KATEGORIJE_PARAMETARA.items():
+            if any(kw in p_low for kw in kljucne_reci):
                 rezultat[kat].append(param)
                 dodat = True
                 break
@@ -114,11 +116,8 @@ def grupisi_sve_parametre() -> Dict[str, List[str]]:
     return {k: v for k, v in rezultat.items() if v}
 
 
-# ---------------------------------------------------------
-# 2. ČITANJE REFERENTNIH VREDNOSTI (ISPRAVLJEN BUG SA POLOM)
-# ---------------------------------------------------------
 def dohvati_opseg(parametar: str, pol: str) -> Optional[Tuple[float, float, str]]:
-    """Vraća (min_val, max_val, jedinica) za dati parametar i pol ('muškarac' ili 'žena')."""
+    """Bezbedno vraća (min_val, max_val, jedinica) za parametar i pol."""
     if parametar not in referentne_vrednosti:
         return None
 
@@ -126,47 +125,45 @@ def dohvati_opseg(parametar: str, pol: str) -> Optional[Tuple[float, float, str]
     pol_norm = "muškarac" if pol.lower() in ["muškarac", "muskarac", "male", "m"] else "žena"
 
     if isinstance(podatak, dict):
-        if pol_norm in podatak:
-            opseg = podatak[pol_norm]
-        elif "male" in podatak and pol_norm == "muškarac":
-            opseg = podatak["male"]
-        elif "female" in podatak and pol_norm == "žena":
-            opseg = podatak["female"]
-        elif "min" in podatak and "max" in podatak:
-            opseg = podatak
-        else:
+        opseg = None
+        for kljuc in [pol_norm, "muškarac", "muskarac", "male", "žena", "female", "min"]:
+            if kljuc in podatak:
+                opseg = podatak[kljuc] if kljuc != "min" else podatak
+                break
+        if opseg is None and podatak:
             prvi_kljuc = next(iter(podatak))
-            opseg = podatak[prvi_kljuc] if isinstance(podatak[prvi_kljuc], dict) else podatak
+            opseg = podatak[prvi_kljuc]
 
         if isinstance(opseg, dict):
-            min_v = opseg.get("min", opseg.get("donja", 0.0))
-            max_v = opseg.get("max", opseg.get("gornja", 999999.0))
-            jed = opseg.get("jedinica", podatak.get("jedinica", ""))
-            return (float(min_v), float(max_v), str(jed))
+            min_v = _bezbedan_float(opseg.get("min", opseg.get("donja")))
+            max_v = _bezbedan_float(opseg.get("max", opseg.get("gornja")))
+            jed = str(opseg.get("jedinica", podatak.get("jedinica", "")))
+            if min_v is not None and max_v is not None:
+                return (min_v, max_v, jed)
         elif isinstance(opseg, (list, tuple)) and len(opseg) >= 2:
-            jed = podatak.get("jedinica", "")
-            return (float(opseg[0]), float(opseg[1]), str(jed))
+            min_v = _bezbedan_float(opseg[0])
+            max_v = _bezbedan_float(opseg[1])
+            jed = str(opseg[2]) if len(opseg) > 2 else str(podatak.get("jedinica", ""))
+            if min_v is not None and max_v is not None:
+                return (min_v, max_v, jed)
 
     elif isinstance(podatak, (list, tuple)) and len(podatak) >= 2:
-        jed = podatak[2] if len(podatak) > 2 else ""
-        return (float(podatak[0]), float(podatak[1]), str(jed))
+        min_v = _bezbedan_float(podatak[0])
+        max_v = _bezbedan_float(podatak[1])
+        jed = str(podatak[2]) if len(podatak) > 2 else ""
+        if min_v is not None and max_v is not None:
+            return (min_v, max_v, jed)
 
     return None
 
 
-# ---------------------------------------------------------
-# 3. OCR I PDF EKSTRAKCIJA LABORATORIJSKIH NALAZA
-# ---------------------------------------------------------
 def obradi_sliku_za_ocr(image: Image.Image) -> Image.Image:
-    """Poboljšava kontrast i oštrinu slike pre OCR prepoznavanja."""
     gray = ImageOps.grayscale(image)
     enhancer = ImageEnhance.Contrast(gray)
-    gray = enhancer.enhance(2.0)
-    return gray
+    return enhancer.enhance(2.0)
 
 
 def ekstraktuj_tekst_iz_fajla(file_bytes: bytes, filename: str) -> str:
-    """Izvlači sirovi tekst iz PDF dokumenta ili fotografije nalaza."""
     ext = os.path.splitext(filename)[1].lower()
     tekst = ""
 
@@ -198,16 +195,17 @@ def ekstraktuj_tekst_iz_fajla(file_bytes: bytes, filename: str) -> str:
 
 
 def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
-    """Pametno prepoznaje nazive parametara i njihove numeričke vrednosti iz teksta nalaza."""
     pronadjeni: Dict[str, float] = {}
     linije = tekst.splitlines()
 
     mapa_naziva: Dict[str, str] = {}
     for k in referentne_vrednosti.keys():
-        mapa_naziva[k.lower()] = k
+        mapa_naziva[_kratak_naziv(k).lower()] = k
     for sin, kanonski in SINONIMI_PARAMETARA.items():
-        if kanonski in referentne_vrednosti:
-            mapa_naziva[sin.lower()] = kanonski
+        for k in referentne_vrednosti.keys():
+            if kanonski.lower() in str(k).lower():
+                mapa_naziva[sin.lower()] = k
+                break
 
     sortirani_nazivi = sorted(mapa_naziva.keys(), key=len, reverse=True)
 
@@ -224,24 +222,17 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
                 ostatak = linija_clean[match.end():]
                 broj_match = re.search(r"[:=\s\*HLhl↑↓]*([0-9]+(?:[.,][0-9]+)?)", ostatak)
                 if broj_match:
-                    raw_num = broj_match.group(1).replace(",", ".")
-                    try:
-                        val = float(raw_num)
+                    val = _bezbedan_float(broj_match.group(1))
+                    if val is not None:
                         kanonski_naziv = mapa_naziva[kljuc]
                         if kanonski_naziv not in pronadjeni:
                             pronadjeni[kanonski_naziv] = val
                         break
-                    except ValueError:
-                        continue
 
     return pronadjeni
 
 
-# ---------------------------------------------------------
-# 4. POVEZIVANJE SA SQLITE BAZOM I PRIRODNIM PREPORUKAMA
-# ---------------------------------------------------------
 def dohvati_preporuke_iz_sqlite(kljucne_reci: List[str]) -> List[Dict[str, str]]:
-    """Pretražuje natural_remedies.db bez duplikata."""
     if not os.path.exists(DB_PATH) or not kljucne_reci:
         return []
 
@@ -280,9 +271,8 @@ def dohvati_preporuke_iz_sqlite(kljucne_reci: List[str]) -> List[Dict[str, str]]
 
 
 def pretrazi_recnik_znanja(recnik: Dict[str, Any], parametar: str, status: str) -> List[str]:
-    """Fleksibilno izvlači preporuke iz ishrana.py, alternativna_medicina.py i prirodni_proizvodi.py."""
     pronadjeno = []
-    p_low = parametar.lower()
+    p_low = _kratak_naziv(parametar).lower()
     s_low = status.lower()
 
     for kljuc, vrednost in recnik.items():
@@ -315,16 +305,12 @@ def pretrazi_recnik_znanja(recnik: Dict[str, Any], parametar: str, status: str) 
     return jedinstveno
 
 
-# ---------------------------------------------------------
-# 5. GLAVNA ANALIZA REZULTATA I AI TUMAČENJE
-# ---------------------------------------------------------
 def analiziraj_nalaz(
     uneseni_parametri: Dict[str, float],
     pol: str,
     godine: int,
     simptomi: str = ""
 ) -> Dict[str, Any]:
-    """Sprovodi kompletnu procenu parametara, izdvaja odstupanja i povezuje preporuke."""
     svi_rezultati = []
     odstupanja = []
     preporuke_ishrana = []
@@ -333,10 +319,11 @@ def analiziraj_nalaz(
     kljucne_reci_za_db = []
 
     for param, vrednost in uneseni_parametri.items():
+        kratak = _kratak_naziv(param)
         opseg = dohvati_opseg(param, pol)
         if not opseg:
             svi_rezultati.append({
-                "Parametar": param,
+                "Parametar": kratak,
                 "Vrednost": vrednost,
                 "Ref. opseg": "Nema podatka",
                 "Jedinica": "",
@@ -356,7 +343,7 @@ def analiziraj_nalaz(
             status_prikaz = "✅ U granicama"
 
         red = {
-            "Parametar": param,
+            "Parametar": kratak,
             "Vrednost": vrednost,
             "Ref. opseg": f"{min_v} - {max_v}",
             "Jedinica": jed,
@@ -367,19 +354,19 @@ def analiziraj_nalaz(
 
         if status_kod in ["sniženo", "povišeno"]:
             odstupanja.append(red)
-            kljucne_reci_za_db.append(param)
+            kljucne_reci_za_db.append(kratak)
 
             for item in pretrazi_recnik_znanja(ishrana, param, status_kod):
                 if item not in preporuke_ishrana:
-                    preporuke_ishrana.append(f"**{param} ({status_kod}):** {item}")
+                    preporuke_ishrana.append(f"**{kratak} ({status_kod}):** {item}")
 
             for item in pretrazi_recnik_znanja(alternativna_medicina, param, status_kod):
                 if item not in preporuke_alternativa:
-                    preporuke_alternativa.append(f"**{param} ({status_kod}):** {item}")
+                    preporuke_alternativa.append(f"**{kratak} ({status_kod}):** {item}")
 
             for item in pretrazi_recnik_znanja(prirodni_proizvodi, param, status_kod):
                 if item not in preporuke_proizvodi:
-                    preporuke_proizvodi.append(f"**{param} ({status_kod}):** {item}")
+                    preporuke_proizvodi.append(f"**{kratak} ({status_kod}):** {item}")
 
     sqlite_dodaci = dohvati_preporuke_iz_sqlite(kljucne_reci_za_db)
     ai_tumacenje = generisi_ai_tumacenje(odstupanja, svi_rezultati, pol, godine, simptomi)
@@ -402,7 +389,6 @@ def generisi_ai_tumacenje(
     godine: int,
     simptomi: str
 ) -> str:
-    """Generiše detaljno medicinsko-holističko tumačenje i plan akcije."""
     if not svi_rezultati:
         return "Niste uneli nijedan laboratorijski parametar za analizu."
 
@@ -429,10 +415,10 @@ def generisi_ai_tumacenje(
                 f"Pacijent: pol={pol}, godine={godine}, simptomi='{simptomi or 'nije navedeno'}'.\n"
                 f"Odstupanja u laboratorijskom nalazu:\n{opis_odstupanja}\n\n"
                 f"Napiši jasno, stručno i empatično tumačenje na srpskom jeziku podeljeno u 4 celine:\n"
-                f"1. **Šta ovi rezultati znače u praksi** (poveži parametre ako čine celinu).\n"
+                f"1. **Šta ovi rezultati znače u praksi**.\n"
                 f"2. **Mogući uzroci odstupanja**.\n"
-                f"3. **Konkretan plan akcije i lečenja** (kada se javiti lekaru, koje dodatne analize uraditi).\n"
-                f"4. **Prirodna podrška i životne navike** (ishrana, čajevi, biljni preparati)."
+                f"3. **Konkretan plan akcije i lečenja**.\n"
+                f"4. **Prirodna podrška i životne navike**."
             )
             response = client.chat.completions.create(
                 model="gpt-4o-mini",
@@ -450,67 +436,58 @@ def generisi_ai_tumacenje(
     if any(k in imena for k in ["gvožđe", "hemoglobin", "eritrociti", "feritin"]):
         blokovi.append(
             "**1. Krvna slika i status gvožđa:** Primećeno je odstupanje parametara povezanih sa prenosom kiseonika i rezervama gvožđa. "
-            "Ovo često ukazuje na sideropenijsku anemiju ili iscrpljene depoe feritina. Preporučuje se provera feritina, TIBC/UIBC i vitamina B12, "
-            "uz ishranu bogatu gvožđem (kopriva, cvekla, spanać, džigerica) u kombinaciji sa vitaminom C radi bolje apsorpcije."
+            "Preporučuje se provera feritina, TIBC/UIBC i vitamina B12, uz ishranu bogatu gvožđem (kopriva, cvekla, spanać) uz vitamin C."
         )
 
     if any(k in imena for k in ["glukoza", "hba1c", "insulin"]):
         blokovi.append(
-            "**2. Metabolizam šećera:** Odstupanje glukoze ili HbA1c zahteva pažnju. Kod povišenih vrednosti savetuje se smanjenje prostih šećera "
-            "i belog brašna, uvođenje šetnje od 30 minuta nakon obroka i korišćenje biljaka koje regulišu glikemiju (cimet, list duda, piskavica, čičoka). "
-            "Obavezno uraditi OGTT test ili konsultovati endokrinologa."
+            "**2. Metabolizam šećera:** Odstupanje glukoze ili HbA1c zahteva smanjenje prostih šećera i belog brašna, šetnju nakon obroka "
+            "i biljke za regulaciju glikemije (cimet, list duda, piskavica), uz konsultaciju sa lekarom."
         )
 
     if any(k in imena for k in ["holesterol", "ldl", "hdl", "trigliceridi"]):
         blokovi.append(
-            "**3. Lipidni status (masnoće u krvi):** Poremećaj odnosa dobrog (HDL) i lošeg (LDL) holesterola ili triglicerida povećava rizik za krvne sudove. "
-            "Preporučuje se izbacivanje trans-masti i pržene hrane, povećanje unosa omega-3 masnih kiselina, belog luka, lanenog semena i preparata na bazi artičoke ili sikavice."
+            "**3. Lipidni status:** Poremećaj masnoća u krvi zahteva izbacivanje trans-masti i pržene hrane, više omega-3 masnih kiselina, "
+            "beli luk, laneno seme i preparate na bazi artičoke ili sikavice."
         )
 
     if any(k in imena for k in ["ast", "alt", "ggt", "ukupni bilirubin"]):
         blokovi.append(
-            "**4. Funkcija jetre i žučnih puteva:** Povišeni jetreni enzimi ukazuju na opterećenje ili regeneraciju ćelija jetre (masna jetra, lekovi, ishrana). "
-            "Ključno je izbaciti alkohol, gazirane napitke i tešku hranu, a uvesti silimarin (sikavica), maslačak i surutku, uz ultrazvuk abdomena."
+            "**4. Funkcija jetre i žučnih puteva:** Povišeni jetreni enzimi ukazuju na opterećenje jetre; izbacite alkohol i tešku hranu, "
+            "a razmotrite sikavicu (silimarin), maslačak i surutku uz ultrazvuk abdomena."
         )
 
     if any(k in imena for k in ["urea", "kreatinin", "mokraćna kiselina"]) or any("urin" in k for k in imena):
         blokovi.append(
-            "**5. Bubrezi i urinarni trakt:** Odstupanja u bubrežnim parametrima ili urinu zahtevaju pojačan unos čiste vode (2–2.5L dnevno), "
-            "smanjenje unosa soli i crvenog mesa (posebno kod povišene mokraćne kiseline), kao i biljne čajeve (uva, brusnica, kukuruzna svila, breza)."
+            "**5. Bubrezi i urinarni trakt:** Odstupanja zahtevaju pojačan unos vode, smanjenje soli i purina (kod povišene mokraćne kiseline), "
+            "kao i biljne čajeve (uva, brusnica, kukuruzna svila, breza)."
         )
 
     if any(k in imena for k in ["crp", "leukociti", "sedimentacija"]):
         blokovi.append(
-            "**6. Zapaljenski markeri:** Povišeni leukociti, CRP ili sedimentacija ukazuju na akutni ili hronični upalni proces u organizmu "
-            "(bakterijska ili virusna infekcija). Neophodan je pregled lekara radi utvrđivanja žarišta upale."
+            "**6. Zapaljenski markeri:** Povišeni leukociti, CRP ili sedimentacija ukazuju na upalni proces; potreban je lekarski pregled."
         )
 
     if len(blokovi) == 1:
         blokovi.append(
-            "Uočena su pojedinačna odstupanja od referentnih vrednosti. Preporučuje se ponavljanje analize za 2–4 nedelje uz primenu "
-            "ciljane ishrane i prirodnih preparata navedenih u nastavku izveštaja."
+            "Uočena su odstupanja od referentnih vrednosti. Preporučuje se ponavljanje analize uz ciljanu ishranu i prirodne preparate."
         )
 
     blokovi.append(
         "\n**📋 Predlog sledećih koraka:**\n"
-        "- Ponesite ovaj izveštaj izabranom lekaru radi kliničkog pregleda.\n"
-        "- Primenjujte predloženi režim ishrane i prirodne preparate u trajanju od 30 dana.\n"
-        "- Ponovite ciljane laboratorijske analize nakon sprovedene terapije radi praćenja napretka."
+        "- Konsultujte izabranog lekara radi kliničke procene.\n"
+        "- Primenjujte predloženu ishranu i prirodne preparate uz praćenje nalaza."
     )
 
     return "\n\n".join(blokovi)
 
 
-# ---------------------------------------------------------
-# 6. GENERISANJE PROFESIONALNOG PDF IZVEŠTAJA
-# ---------------------------------------------------------
 def generisi_pdf_izvestaj(
     ime_pacijenta: str,
     pol: str,
     godine: int,
     rezultat_analize: Dict[str, Any]
 ) -> bytes:
-    """Kreira PDF dokument spreman za preuzimanje sa veb stranice."""
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=36, leftMargin=36, topMargin=36, bottomMargin=36)
     styles = getSampleStyleSheet()
