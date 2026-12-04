@@ -109,11 +109,9 @@ def _pripremi_sliku_za_ocr(img, binarizuj: bool = False):
     gray = ImageEnhance.Contrast(gray).enhance(1.35)
     gray = ImageEnhance.Sharpness(gray).enhance(1.25)
     if binarizuj:
-        # Adaptivno / blokovsko pražnjenje po lokalnom proseku da senka papira ne pokvari OCR
         try:
             import numpy as np  # type: ignore
             arr = np.array(gray, dtype=np.float32)
-            # Brza aproksimacija lokalne pozadine pomoću umanjene i uvećane slike
             small = gray.resize((max(1, gray.width // 32), max(1, gray.height // 32)), Image.Resampling.BILINEAR)
             bg = np.array(small.resize(gray.size, Image.Resampling.BILINEAR), dtype=np.float32)
             diff = bg - arr
@@ -147,7 +145,6 @@ def _izvuci_redove_sa_koordinatama(img, lang_str: str = "eng", psm: int = 6) -> 
             conf = float(conf_raw)
         except ValueError:
             conf = 0.0
-        # Zadržavamo kratke oznake (K, S, U, L, H, %, #, pH) i brojeve čak i pri nižem confidence-u
         if conf < 10 and len(txt) > 2 and not any(c.isdigit() for c in txt):
             continue
         x = int(data["left"][i])
@@ -159,8 +156,6 @@ def _izvuci_redove_sa_koordinatama(img, lang_str: str = "eng", psm: int = 6) -> 
     if not reci:
         return []
 
-    # Procena blagog nagiba stranice (dy/dx) iz linija sa više reči radi preciznog spajanja kolona
-    slika_sirina = max(r["x"] + r["w"] for r in reci) or 2000
     prosecna_visina = sum(r["h"] for r in reci) / max(len(reci), 1)
     prag_y = max(9.0, prosecna_visina * 0.58)
 
@@ -189,7 +184,7 @@ def _izvuci_redove_sa_koordinatama(img, lang_str: str = "eng", psm: int = 6) -> 
 
 
 def _ocr_putem_easyocr_ili_rapidocr(file_bytes: bytes) -> List[str]:
-    """Opcioni fallback ako Tesseract nije dostupan u okruženju, a instaliran je rapidocr_onnxruntime ili easyocr."""
+    """Opcioni fallback ako Tesseract nije dostupan u okruženju, a instaliran je rapidocr_onnxruntime."""
     try:
         from rapidocr_onnxruntime import RapidOCR  # type: ignore
         import numpy as np  # type: ignore
@@ -242,15 +237,12 @@ def ekstraktuj_tekst_iz_fajla(file_bytes: bytes, filename: str) -> str:
         img = ImageOps.exif_transpose(Image.open(io.BytesIO(file_bytes)))
         lang_str = _dostupni_tesseract_jezici()
 
-        # Prolaz 1: rekonstrukcija redova po Y-koordinatama na uvećanoj, kontrastnoj slici (PSM 6)
         pripremljena = _pripremi_sliku_za_ocr(img, binarizuj=False)
         redovi_1 = _izvuci_redove_sa_koordinatama(pripremljena, lang_str=lang_str, psm=6)
 
-        # Prolaz 2: adaptivno binarizovana slika (odlično izvlači tanak font kod CRP, ALT, LDH, Urin pH, Sediment)
         binarizovana = _pripremi_sliku_za_ocr(img, binarizuj=True)
         redovi_2 = _izvuci_redove_sa_koordinatama(binarizovana, lang_str=lang_str, psm=6)
 
-        # Prolaz 3: originalna slika sa PSM 4 (jedna kolona promenljive širine)
         redovi_3 = _izvuci_redove_sa_koordinatama(img, lang_str=lang_str, psm=4)
 
         kombinovano = []
@@ -273,7 +265,6 @@ def ekstraktuj_tekst_iz_fajla(file_bytes: bytes, filename: str) -> str:
     except Exception:
         pass
 
-    # Fallback ako Tesseract nije dostupan
     rapid_redovi = _ocr_putem_easyocr_ili_rapidocr(file_bytes)
     if rapid_redovi:
         return "=== OCR_PASS_1 ===\n" + "\n".join(rapid_redovi)
@@ -281,12 +272,6 @@ def ekstraktuj_tekst_iz_fajla(file_bytes: bytes, filename: str) -> str:
 
 
 def _koriguj_izgubljenu_decimalnu_tacku(kanon_param: str, val: float, izvorni_token: str) -> float:
-    """
-    Ako je OCR na fotografiji progutao decimalnu tačku (npr. '215' umesto '21.5' za Limfociti %,
-    '95' umesto '9.5' za Leukociti, '103' umesto '1.03' za Specifičnu težinu urina,
-    '37' umesto '3.7' za Glukozu, '06' umesto '0.6' za Bazofili % ili Askorbinsku kiselinu),
-    vraća vrednost u realan LIS opseg i zaokružuje na najviše 2 decimale.
-    """
     if "." in izvorni_token or "," in izvorni_token:
         return round(val, 2)
 
@@ -295,7 +280,6 @@ def _koriguj_izgubljenu_decimalnu_tacku(kanon_param: str, val: float, izvorni_to
         return round(val, 2)
     min_v, max_v, _, _, _ = lis_info
 
-    # Poseban slučaj: vodeća nula bez tačke (npr. "06" -> 0.6, "036" -> 0.36, "044" -> 0.44, "0060" -> 0.06)
     if izvorni_token.startswith("0") and len(izvorni_token) >= 2:
         try:
             cand_zero = round(float("0." + izvorni_token[1:]), 2)
@@ -320,24 +304,10 @@ def _koriguj_izgubljenu_decimalnu_tacku(kanon_param: str, val: float, izvorni_to
         return round(val, 2)
 
     celobrojni_parametri = {
-        "Hemoglobin",
-        "MCHC",
-        "Trombociti",
-        "Kreatinin",
-        "Mokracna kiselina",
-        "Ukupni proteini",
-        "Albumin",
-        "Natrijum",
-        "Hloridi",
-        "AST",
-        "ALT",
-        "LDH",
-        "Sediment Eritrociti",
-        "Sediment Leukociti",
-        "Skvamozne ep. celije",
-        "Sluz",
-        "Bakterije",
-        "Kristali Ca oksalata",
+        "Hemoglobin", "MCHC", "Trombociti", "Kreatinin", "Mokracna kiselina",
+        "Ukupni proteini", "Albumin", "Natrijum", "Hloridi", "AST", "ALT", "LDH",
+        "Sediment Eritrociti", "Sediment Leukociti", "Skvamozne ep. celije",
+        "Sluz", "Bakterije", "Kristali Ca oksalata",
     }
     if kanon_param in celobrojni_parametri:
         return round(val, 2)
@@ -356,7 +326,6 @@ def _koriguj_izgubljenu_decimalnu_tacku(kanon_param: str, val: float, izvorni_to
 
 
 def _je_fizioloski_validno(kanon_param: str, val: float) -> bool:
-    """Proverava da li je očitana vrednost fiziološki moguća za dati parametar."""
     if val <= 0.0:
         return False
     granice_razuma = {
@@ -412,26 +381,18 @@ def _je_fizioloski_validno(kanon_param: str, val: float) -> bool:
 
 
 def _izvuci_rezultat_iz_linije(ostatak: str) -> Optional[Tuple[float, str]]:
-    """
-    Izvlači kolonu 'Rezultat' (prvi validan broj posle naziva parametra, pre referentnog opsega).
-    Otporno na OCR spajanje slova i brojeva (npr. '3.7L', '115L', '135L', '87H', '1.031.003').
-    """
-    # Uklanjamo datume i jedinice tipa 10^9/L, 10^12/L
     ociscen = re.sub(r"\b\d{1,2}\.\d{1,2}\.\d{2,4}\.?\b", " ", ostatak)
     ociscen = re.sub(r"\b10\s*\^?\s*(?:9|12)\s*/\s*[lL]\b", " ", ociscen)
 
-    # Odvajamo referentni raspon ako postoji (npr. "4.1 - 5.9", "120 - 157", "< 6.0", "< 0.1")
     m_ref = re.search(r"(?:(?<![a-zA-Z0-9_])\d+(?:[.,]\d+)?\s*[-–—]\s*\d+(?:[.,]\d+)?\b|<\s*\d+(?:[.,]\d+)?)", ociscen)
     if m_ref and m_ref.start() > 0:
         prefiks = ociscen[:m_ref.start()].strip()
         if prefiks:
             ociscen = prefiks
 
-    # Ako u prefiksu stoji Neg / Negativan / Pozitivan (npr. Proteini = Neg, Bilirubin = Neg), to nije numerička vrednost
     if re.search(r"\b(neg|negativan|pozitivan|poz)\b", ociscen, flags=re.IGNORECASE):
         return None
 
-    # Dozvoljavamo da posle broja odmah stoji flag L ili H (npr. 115L, 3.7L, 87H)
     tokeni = re.findall(r"(?<![a-zA-Z0-9_])[-+]?\d+[.,]\d+(?=[lLhH]?\b|[^0-9.,])|(?<![a-zA-Z0-9_])[-+]?\d+(?=[lLhH]?\b|[^0-9.,])", ociscen)
     for tok in tokeni:
         try:
@@ -444,9 +405,7 @@ def _izvuci_rezultat_iz_linije(ostatak: str) -> Optional[Tuple[float, str]]:
 
 
 def _normalizuj_liniju_za_naziv(lin: str) -> str:
-    """Normalizuje dijakritike, latinicu/ćirilicu i tipične OCR zamene slova radi pouzdanog uparivanja."""
     s = lin.lower()
-    # Ćirilica -> latinica (za slučaj da srp OCR pročita ćirilične znakove)
     cir_map = {
         "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "ђ": "dj", "е": "e",
         "ж": "z", "з": "z", "и": "i", "ј": "j", "к": "k", "л": "l", "љ": "lj",
@@ -459,14 +418,12 @@ def _normalizuj_liniju_za_naziv(lin: str) -> str:
     repl = {"č": "c", "ć": "c", "ž": "z", "š": "s", "đ": "dj"}
     for k, v in repl.items():
         s = s.replace(k, v)
-    # OCR zamene unutar reči: '0' -> 'o', '1' -> 'l' kada je okruženo slovima
     s = re.sub(r"(?<=[a-z])0(?=[a-z])", "o", s)
     s = re.sub(r"(?<=[a-z])1(?=[a-z])", "l", s)
     return s
 
 
 def _poklopi_naziv_fuzzy(tekst_naziva: str, kandidat_alias: str) -> bool:
-    """Proverava tačno ili približno (fuzzy) poklapanje naziva parametra na OCR tekstu."""
     t = _normalizuj_liniju_za_naziv(tekst_naziva).strip()
     a = _normalizuj_liniju_za_naziv(kandidat_alias).strip()
     if not t or not a:
@@ -479,9 +436,7 @@ def _poklopi_naziv_fuzzy(tekst_naziva: str, kandidat_alias: str) -> bool:
     if not t_alpha or not a_alpha:
         return False
 
-    # Kratke skraćenice (MCV, MCH, MCHC, MPV, AST, ALT, LDH, CRP)
     if len(a_alpha) <= 4:
-        # Provera reči u t_alpha (npr. "alt", "ast", "ldh", "crp", "mcv", "mch", "mchc", "mpv")
         reci = t_alpha.split()
         for r in reci:
             if r == a_alpha:
@@ -498,13 +453,6 @@ def _poklopi_naziv_fuzzy(tekst_naziva: str, kandidat_alias: str) -> bool:
 
 
 def _detektuj_sekciju_po_ref_opsegu(lin_norm: str) -> Optional[str]:
-    """
-    Prepoznaje sekciju (Hematologija, Biohemija, Hemijski pregled urina, Sediment urina)
-    na osnovu karakterističnog referentnog opsega ili jedinice u samom redu.
-    Ovo rešava prelaz sa Biohemije na Urin i sa Hemijskog pregleda na Sediment urina
-    čak i ako OCR preskoči naslov sekcije!
-    """
-    # Hematologija specifični opsezi
     if re.search(r"4[.,]0\s*[-–]\s*10[.,]0", lin_norm) or re.search(r"3[.,]80\s*[-–]\s*5[.,]10", lin_norm):
         return "Hematologija"
     if re.search(r"120\s*[-–]\s*157", lin_norm) or re.search(r"0[.,]35\s*[-–]\s*0[.,]47", lin_norm):
@@ -514,7 +462,6 @@ def _detektuj_sekciju_po_ref_opsegu(lin_norm: str) -> Optional[str]:
     if re.search(r"310\s*[-–]\s*360", lin_norm) or re.search(r"140\s*[-–]\s*400", lin_norm) or re.search(r"6[.,]9\s*[-–]\s*10[.,]6", lin_norm):
         return "Hematologija"
 
-    # Biohemija specifični opsezi
     if re.search(r"4[.,]1\s*[-–]\s*5[.,]9", lin_norm) or re.search(r"2[.,]5\s*[-–]\s*7[.,]7", lin_norm):
         return "Biohemija"
     if re.search(r"43\s*[-–]\s*88", lin_norm) or re.search(r"155\s*[-–]\s*387", lin_norm):
@@ -528,13 +475,11 @@ def _detektuj_sekciju_po_ref_opsegu(lin_norm: str) -> Optional[str]:
     if re.search(r"35\s*[-–]\s*248", lin_norm) or re.search(r"<\s*6[.,]0", lin_norm):
         return "Biohemija"
 
-    # Hemijski pregled urina specifični opsezi
     if re.search(r"4[.,]7\s*[-–]\s*7[.,]8", lin_norm) or re.search(r"1[.,]003\s*[-–]\s*1[.,]04", lin_norm):
         return "Hemijski pregled urina"
     if re.search(r"<\s*0[.,]1\b", lin_norm) or re.search(r"0[.,]0\s*[-–]\s*17[.,]0", lin_norm) or re.search(r"0\s*[-–]\s*6\b", lin_norm):
         return "Hemijski pregled urina"
 
-    # Sediment urina specifični opsezi i jedinice (Ery/uL, Leu/uL, 0-17, 0-28, 0-20)
     if "ery/ul" in lin_norm or "leu/ul" in lin_norm:
         return "Sediment urina"
     if re.search(r"0\s*[-–]\s*28\b", lin_norm) or re.search(r"0\s*[-–]\s*20\b", lin_norm):
@@ -546,10 +491,6 @@ def _detektuj_sekciju_po_ref_opsegu(lin_norm: str) -> Optional[str]:
 
 
 def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
-    """
-    Parsira parove naziv-vrednost iz teksta sa praćenjem aktivne sekcije (i po naslovu i po referentnom
-    opsegu/prefiksu U/K/S), fuzzy prepoznavanjem naziva i korekcijom decimala.
-    """
     rezultati: Dict[str, float] = {}
     if not tekst:
         return rezultati
@@ -625,12 +566,10 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
     for lin in linije:
         lin_norm = _normalizuj_liniju_za_naziv(lin)
 
-        # Reset sekcije na početku novog prolaza ili novog fajla
         if "=== ocr_pass_" in lin_norm or lin.startswith("--- "):
             aktivna_sekcija = "Hematologija"
             continue
 
-        # Ignorišemo zaglavlja i potpisne linije izveštaja
         if any(skip in lin_norm for skip in [
             "mr ph", "biohemicar", "pr. datum", "vreme verifikacije",
             "licni broj", "lbo:", "dnevni br", "ext. id", "odeljenje:",
@@ -639,7 +578,6 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
         ]):
             continue
 
-        # Detekcija promene sekcije na osnovu naslova na LIS izveštaju
         if "sediment" in lin_norm:
             aktivna_sekcija = "Sediment urina"
             continue
@@ -653,21 +591,16 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
             aktivna_sekcija = "Hematologija"
             continue
 
-        # Prepoznavanje sekcije po referentnom rasponu / jedinici u samoj liniji
         sekcija_iz_ref = _detektuj_sekciju_po_ref_opsegu(lin_norm)
         if sekcija_iz_ref:
             aktivna_sekcija = sekcija_iz_ref
         elif re.match(r"^[uU]\s+", lin) and aktivna_sekcija not in ("Hemijski pregled urina", "Sediment urina"):
-            # Prefiks kolone "U " na LIS nalazu označava Urin
             aktivna_sekcija = "Hemijski pregled urina"
         elif re.match(r"^[sS]\s+", lin) and aktivna_sekcija == "Hematologija":
-            # Prefiks kolone "S " na LIS nalazu označava Serum (Biohemija)
             aktivna_sekcija = "Biohemija"
 
-        # Odvajamo levi tekstualni deo (naziv parametra, pre prvog broja rezultata)
         m_prvi_broj = re.search(r"(?<![a-zA-Z0-9_])\d+(?:[.,]\d+)?(?=[lLhH]?\b|[^0-9.,])", lin)
         levo_od_broja = lin[:m_prvi_broj.start()].strip() if m_prvi_broj else lin
-        # Uklanjamo početni prefiks kolone ("K ", "S ", "U ")
         levo_bez_prefiksa = re.sub(r"^[ksuKSU]\s+", "", levo_od_broja).strip()
         ostatak_posle_naziva = lin[m_prvi_broj.start():] if m_prvi_broj else ""
 
@@ -681,7 +614,6 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
 
         pronadjen_kanon: Optional[str] = None
 
-        # 1) Posebna provera za leukocitarnu formulu (% vs #) u Hematologiji
         if aktivna_sekcija in ("Hematologija", "Biohemija"):
             levo_alpha = re.sub(r"[^a-z]", "", _normalizuj_liniju_za_naziv(levo_bez_prefiksa))
             for baza_naziv, (kanon_pct, kanon_hash) in leuko_bez_znaka.items():
@@ -694,7 +626,6 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
                         pronadjen_kanon = kanon_pct if kanon_pct not in rezultati else kanon_hash
                     break
 
-        # 2) Standardno + fuzzy prepoznavanje ostalih parametara u aktivnoj sekciji
         if pronadjen_kanon is None:
             for alias, kanon in kandidati:
                 if kanon in ("Neutrofili %", "Limfociti %", "Monociti %", "Eozinofili %", "Bazofili %",
@@ -706,7 +637,6 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
                         pronadjen_kanon = "Urin pH"
                         break
                     continue
-                # Razlikovanje Eritrociti / Leukociti u Hematologiji vs Sedimentu urina
                 if kanon in ("Eritrociti", "Leukociti") and aktivna_sekcija in ("Hemijski pregled urina", "Sediment urina"):
                     continue
                 if kanon in ("Sediment Eritrociti", "Sediment Leukociti") and aktivna_sekcija in ("Hematologija", "Biohemija"):
@@ -728,6 +658,168 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
                         rezultati[pronadjen_kanon] = korigovana_val
 
     return rezultati
+
+
+def _dohvati_gemini_api_key() -> str:
+    key = os.getenv("GEMINI_API_KEY", "").strip()
+    if key:
+        return key
+    try:
+        import streamlit as st  # type: ignore
+        if "GEMINI_API_KEY" in st.secrets:
+            return str(st.secrets["GEMINI_API_KEY"]).strip()
+    except Exception:
+        pass
+    return ""
+
+
+def ocitaj_parametre_sa_fajlova(
+    fajlovi: List[Tuple[bytes, str]],
+) -> Tuple[Dict[str, float], Dict[str, str], str]:
+    """
+    Glavna funkcija za precizno očitavanje laboratorijskog nalaza (1 ili više strana).
+    Vraća:
+      1) numericki_rezultati: Dict[kanonski_LIS_naziv, float] -> direktno puni polja u Koraku 2
+      2) kvalitativni_urin: Dict[naziv, tekst_rezultata] -> npr. {'Glukoza (urin)': 'Negativan', 'Ketoni - Aceton': '+-'}
+      3) log_tekst: str -> sirovi/kontrolni ispis za expander
+    """
+    api_key = _dohvati_gemini_api_key()
+    fallback_prefix = ""
+    if api_key:
+        try:
+            import json
+            from PIL import Image, ImageOps, ImageEnhance  # type: ignore
+            from google import genai  # type: ignore
+            from google.genai import types  # type: ignore
+            from pydantic import BaseModel, Field  # type: ignore
+
+            class StavkaNalaza(BaseModel):
+                sekcija: str = Field(
+                    description="Jedno od: 'Hematologija', 'Biohemija', 'Hemijski pregled urina', 'Sediment urina'"
+                )
+                kanonski_kljuc: str = Field(
+                    description="Tačan ključ iz zadate LIS liste parametara ili 'KVALITATIVNI_URIN'"
+                )
+                originalni_naziv: str = Field(description="Tačan naziv kako piše na papiru")
+                rezultat_tekst: str = Field(
+                    description="Samo vrednost iz kolone Rezultat, BEZ oznaka L ili H (npr. '115', '3.7', 'Negativan (-)', '+-')"
+                )
+                numericka_vrednost: Optional[float] = Field(
+                    default=None,
+                    description="Numerička vrednost rezultata (npr. 115.0, 3.7, 1.03, 0.060), ili null ako je rezultat tekstualan ('Neg', '+-')"
+                )
+                flag: Optional[str] = Field(
+                    default="",
+                    description="Oznaka odstupanja desno od rezultata: 'L', 'H' ili prazno"
+                )
+
+            class OcitaniNalaz(BaseModel):
+                stavke: List[StavkaNalaza]
+
+            sadrzaj_za_model: List[Any] = []
+            for fb, fname in fajlovi:
+                fname_low = (fname or "").lower()
+                if fname_low.endswith(".pdf"):
+                    try:
+                        import pypdf  # type: ignore
+                        reader = pypdf.PdfReader(io.BytesIO(fb))
+                        pdf_txt = "\n".join((p.extract_text() or "") for p in reader.pages).strip()
+                        if pdf_txt:
+                            sadrzaj_za_model.append(f"--- PDF {fname} ---\n{pdf_txt}")
+                            continue
+                    except Exception:
+                        pass
+                img = ImageOps.exif_transpose(Image.open(io.BytesIO(fb)))
+                if img.mode not in ("RGB", "L"):
+                    img = img.convert("RGB")
+                img = ImageEnhance.Contrast(img).enhance(1.12)
+                sadrzaj_za_model.append(img)
+
+            dozvoljeni_kljucevi = list(LIS_PARAMETRI_REF.keys())
+            prompt = f"""
+Analiziraj priložene slike/strane laboratorijskog izveštaja (mogu biti 1 ili više strana istog nalaza).
+Izvuci SVAKI parametar iz tabela i upari ga sa tačnim ključem iz sledeće LIS liste:
+{json.dumps(dozvoljeni_kljucevi, ensure_ascii=False)}
+
+STROGA PRAVILA ZA 100% TAČNOST:
+1. Oznake na levoj margini ('K', 'S', 'U') služe za određivanje sekcije:
+   - 'K' -> Hematologija
+   - 'S' -> Biohemija (PAŽNJA: na 2. strani na vrhu su S: ALT, LDH, CRP — oni pripadaju sekciji Biohemija!)
+   - 'U' (gornja tabela) -> Hemijski pregled urina
+   - 'U' (donja tabela sa jedinicama Ery/uL, Leu/uL) -> Sediment urina
+2. Leukocitarna formula ima DVA seta parametara — strogo ih razlikuj:
+   - Sa znakom '%' -> 'Neutrofili %', 'Limfociti %', 'Monociti %', 'Eozinofili %', 'Bazofili %'
+   - Sa znakom '#' (jedinica 10^9/L) -> 'Neutrofili #', 'Limfociti #', 'Monociti #', 'Eozinofili #', 'Bazofili #'
+3. Razlikuj krv i sediment urina:
+   - Eritrociti / Leukociti sa oznakom 'K' (10^12/L, 10^9/L) -> 'Eritrociti', 'Leukociti'
+   - Eritrociti / Leukociti u Sedimentu urina (Ery/uL, Leu/uL) -> 'Sediment Eritrociti', 'Sediment Leukociti'
+4. Nazivi u urinu i biohemiji mapiraju se ovako:
+   - 'Mokraćna kiselina' -> 'Mokracna kiselina'
+   - 'Gvožđe' -> 'Gvozdje'
+   - 'pH' (u urinu) -> 'Urin pH'
+   - 'Specifična težina' -> 'Specificna tezina urina'
+   - 'Proteini' (u urinu) -> 'Proteini u urinu'
+   - 'Bilirubin' (u urinu) -> 'Bilirubin u urinu'
+   - 'Askorbinska kiselina' -> 'Askorbinska kiselina u urinu'
+   - 'Skvamozne ep. ćelije' -> 'Skvamozne ep. celije'
+5. Slova 'L' i 'H' između rezultata i referentne vrednosti idu u polje 'flag', NIKADA u broj rezultata.
+6. Kvalitativne stavke u urinu ('Glukoza', 'Ketoni - Aceton', 'Nitriti', 'Hemoglobin', 'Leukocitna esteraza') upiši sa kanonski_kljuc='KVALITATIVNI_URIN' i tačnim tekstom u 'rezultat_tekst' (npr. 'Negativan', '+-', 'Negativan (-)').
+7. Ne mešaj kolonu 'Rezultat' sa kolonom 'Referentna vrednost'.
+"""
+            client = genai.Client(api_key=api_key)
+            response = client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=[*sadrzaj_za_model, prompt],
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=OcitaniNalaz,
+                    temperature=0.0,
+                ),
+            )
+            parsed = json.loads(response.text)
+            numericki_rezultati: Dict[str, float] = {}
+            kvalitativni_urin: Dict[str, str] = {}
+            log_linije: List[str] = ["=== AI VISION OCR (LIS PRECIZNO OČITAVANJE) ==="]
+
+            for st_item in parsed.get("stavke", []):
+                kanon = normalizuj_naziv_parametra(st_item.get("kanonski_kljuc", ""))
+                orig = st_item.get("originalni_naziv", "")
+                rez_txt = (st_item.get("rezultat_tekst") or "").strip()
+                num_val = st_item.get("numericka_vrednost")
+                flag = (st_item.get("flag") or "").strip()
+                sek = st_item.get("sekcija", "")
+
+                log_linije.append(f"[{sek}] {orig} -> {rez_txt} {flag} (ključ: {kanon})")
+
+                if kanon == "KVALITATIVNI_URIN" or (kanon in ("Proteini u urinu", "Bilirubin u urinu") and num_val is None):
+                    if orig and rez_txt:
+                        kvalitativni_urin[orig] = rez_txt
+                    continue
+
+                if kanon in LIS_PARAMETRI_REF and num_val is not None:
+                    val_f = round(float(num_val), 3 if kanon in ("Bazofili #", "Specificna tezina urina") else 2)
+                    if _je_fizioloski_validno(kanon, val_f) and kanon not in numericki_rezultati:
+                        numericki_rezultati[kanon] = val_f
+
+            if numericki_rezultati or kvalitativni_urin:
+                return numericki_rezultati, kvalitativni_urin, "\n".join(log_linije)
+        except Exception as e:
+            fallback_prefix = f"[Napomena: AI Vision OCR nije uspeo ({e}), pokrenut lokalni OCR]\n\n"
+    else:
+        fallback_prefix = "[Napomena: GEMINI_API_KEY nije podešen u st.secrets, pokrenut lokalni OCR]\n\n"
+
+    svi_tekstovi = []
+    for fb, fname in fajlovi:
+        txt_deo = ekstraktuj_tekst_iz_fajla(fb, fname)
+        if txt_deo:
+            svi_tekstovi.append(f"--- {fname} ---\n{txt_deo}")
+    sirovi_tekst = "\n\n".join(svi_tekstovi)
+    sirovi_parsirani = parsiraj_parametre_iz_teksta(sirovi_tekst)
+    prepoznati = {
+        normalizuj_naziv_parametra(k): round(float(v), 3 if normalizuj_naziv_parametra(k) in ("Bazofili #", "Specificna tezina urina") else 2)
+        for k, v in sirovi_parsirani.items()
+    }
+    return prepoznati, {}, fallback_prefix + sirovi_tekst
 
 
 def analiziraj_nalaz(
@@ -753,7 +845,7 @@ def analiziraj_nalaz(
         stavka = {
             "parametar": kanon,
             "kategorija": kat,
-            "vrednost": round(float(val), 2),
+            "vrednost": round(float(val), 3 if kanon in ("Bazofili #", "Specificna tezina urina") else 2),
             "jedinica": jed,
             "referentni_opseg": ref_str,
             "min": min_v,
