@@ -106,7 +106,7 @@ st.markdown("""
 
 if "ocr_vrednosti" not in st.session_state:
     st.session_state["ocr_vrednosti"] = {}
-        st.session_state["ocr_kvalitativni_urin"] = {}
+    st.session_state["ocr_kvalitativni_urin"] = {}
 if "ocr_kvalitativni_urin" not in st.session_state:
     st.session_state["ocr_kvalitativni_urin"] = {}
 if "ocr_sirovi_tekst" not in st.session_state:
