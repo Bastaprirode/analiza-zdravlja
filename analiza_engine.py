@@ -63,12 +63,10 @@ SIMPTOMI_VODIC: Dict[str, Dict[str, Any]] = {
 
 
 def grupisi_sve_parametre() -> Dict[str, List[str]]:
-    """Vraća parametre grupisane tačno kao na LIS laboratorijskom nalazu."""
     return grupisi_lis_parametre()
 
 
 def dohvati_opseg(param: str, pol: str = "Muškarac") -> Optional[Tuple[Optional[float], Optional[float], str]]:
-    """Vraća (min_val, max_val, jedinica) tačno prema LIS referentnim vrednostima."""
     podaci = dohvati_lis_opseg(param)
     if not podaci:
         return None
@@ -77,7 +75,6 @@ def dohvati_opseg(param: str, pol: str = "Muškarac") -> Optional[Tuple[Optional
 
 
 def ekstraktuj_tekst_iz_fajla(file_bytes: bytes, filename: str) -> str:
-    """Pokušava da izvuče tekst iz PDF-a ili slike ako su dostupne biblioteke."""
     fname_low = (filename or "").lower()
     if fname_low.endswith(".pdf"):
         try:
@@ -100,8 +97,23 @@ def ekstraktuj_tekst_iz_fajla(file_bytes: bytes, filename: str) -> str:
     return ""
 
 
+def _izvuci_broj_iz_ostatka(ostatak: str) -> Optional[float]:
+    # Ignorišemo oznake poput "10^9/L", "10^12/L" ispred broja ako su deo jedinice
+    ociscen = re.sub(r"\b10\s*\^\s*\d+\s*/\s*[lL]\b", " ", ostatak)
+    brojevi = re.findall(r"(?<!\w)[-+]?\d+[.,]\d+|(?<!\w)[-+]?\d+(?!\w)", ociscen)
+    for b in brojevi:
+        try:
+            val = float(b.replace(",", "."))
+            # Preskačemo očigledne eksponente tipa 9, 12 kada se nalaze neposredno uz 10^
+            if val >= 0.0:
+                return val
+        except ValueError:
+            continue
+    return None
+
+
 def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
-    """Parsira parove naziv-vrednost iz teksta i normalizuje ih na tačne LIS nazive."""
+    """Parsira parove naziv-vrednost iz teksta (uključujući i slučaj kada je vrednost u narednom redu)."""
     rezultati: Dict[str, float] = {}
     if not tekst:
         return rezultati
@@ -114,25 +126,22 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
     ]
     kandidati_sorted = sorted(kandidati, key=len, reverse=True)
 
-    for linija in tekst.splitlines():
-        lin = linija.strip()
-        if not lin:
-            continue
+    linije = [l.strip() for l in tekst.splitlines() if l.strip()]
+    for i, lin in enumerate(linije):
         lin_low = lin.lower()
         for kand in kandidati_sorted:
             k_low = kand.lower()
-            if k_low in lin_low:
+            if re.search(rf"(?<![a-zčćžšđ0-9]){re.escape(k_low)}(?![a-zčćžšđ0-9])", lin_low):
                 idx = lin_low.find(k_low)
                 ostatak = lin[idx + len(kand):]
-                brojevi = re.findall(r"[-+]?\d+[.,]\d+|[-+]?\d+", ostatak)
-                if brojevi:
-                    try:
-                        val = float(brojevi[0].replace(",", "."))
-                        kanon = normalizuj_naziv_parametra(kand)
-                        rezultati[kanon] = val
-                        break
-                    except ValueError:
-                        continue
+                val = _izvuci_broj_iz_ostatka(ostatak)
+                # Ako u istoj liniji nema broja, proveri sledeći red (često kod OCR tabela)
+                if val is None and i + 1 < len(linije):
+                    val = _izvuci_broj_iz_ostatka(linije[i + 1])
+                if val is not None:
+                    kanon = normalizuj_naziv_parametra(kand)
+                    rezultati[kanon] = float(val)
+                    break
     return rezultati
 
 
@@ -144,7 +153,6 @@ def analiziraj_nalaz(
     visina_cm: float = 0.0,
     tezina_kg: float = 0.0,
 ) -> Dict[str, Any]:
-    """Analizira unete parametre prema LIS referentnim vrednostima."""
     svi_rezultati: List[Dict[str, Any]] = []
     odstupanja: List[Dict[str, Any]] = []
 
@@ -272,7 +280,6 @@ def uporedi_dva_nalaza(
     p_novi: Dict[str, float],
     pol: str = "Muškarac",
 ) -> List[Dict[str, Any]]:
-    """Poredi zajedničke parametre između dva nalaza koristeći LIS nazive i opsege."""
     zajednicki = [k for k in p_novi.keys() if k in p_stari]
     redovi: List[Dict[str, Any]] = []
     for k in zajednicki:
@@ -300,7 +307,6 @@ def generisi_pdf_izvestaj(
     godine: int,
     rezultat_analize: Dict[str, Any],
 ) -> bytes:
-    """Generiše čitljiv izveštaj u PDF/tekst formatu za preuzimanje."""
     linije: List[str] = [
         "ANALIZA ZDRAVLJA - IZVEŠTAJ (LIS REFERENTNE VREDNOSTI)",
         f"Ime i prezime: {ime_pacijenta or 'Nije navedeno'}",

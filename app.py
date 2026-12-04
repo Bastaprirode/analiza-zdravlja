@@ -200,14 +200,33 @@ with rezim_tabs[0]:
                     kanon_k = normalizuj_naziv_parametra(k_raw)
                     prepoznati[kanon_k] = float(v_raw)
 
+                st.session_state["ocr_vrednosti"].clear()
                 st.session_state["ocr_vrednosti"].update(prepoznati)
+                for k_state in list(st.session_state.keys()):
+                    if k_state.startswith("param_"):
+                        del st.session_state[k_state]
                 for p_naziv, p_val in prepoznati.items():
                     st.session_state[f"param_{p_naziv}"] = float(p_val)
 
                 if prepoznati:
                     st.success(f"✅ Uspešno prepoznato i usklađeno **{len(prepoznati)}** parametara prema LIS nazivima!")
+                    st.rerun()
                 else:
                     st.warning("⚠️ Nije automatski prepoznat nijedan parametar. Proverite kvalitet slike ili unesite vrednosti ručno u Koraku 2.")
+
+        if st.session_state["ocr_vrednosti"]:
+            st.markdown("#### 📋 Prepoznati parametri iz dokumenta (LIS)")
+            ocr_rows = []
+            for p_k, p_v in st.session_state["ocr_vrednosti"].items():
+                info_p = dohvati_lis_opseg(p_k)
+                ocr_rows.append({
+                    "Parametar": p_k,
+                    "Očitana vrednost": p_v,
+                    "Referentni opseg": formatiraj_ref_tekst(p_k).replace("Ref: ", ""),
+                    "Jedinica": info_p[2] if info_p else "",
+                    "Status": oceni_lis_vrednost(p_k, p_v),
+                })
+            st.dataframe(pd.DataFrame(ocr_rows), use_container_width=True, hide_index=True)
 
         if st.session_state["ocr_sirovi_tekst"]:
             with st.expander("Prikaži očitan sirovi tekst sa nalaza"):
