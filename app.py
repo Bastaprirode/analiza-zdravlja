@@ -186,9 +186,10 @@ with rezim_tabs[0]:
     with st.expander("📄 KORAK 1: Automatsko učitavanje nalaza iz PDF-a ili fotografije (OCR)", expanded=True):
         col_up1, col_up2 = st.columns([2, 1])
         with col_up1:
-            uploaded_file = st.file_uploader(
-                "Otpremite nalaz iz laboratorije (PDF, JPG, JPEG, PNG):",
+            uploaded_files = st.file_uploader(
+                "Otpremite nalaz iz laboratorije – 1 ili više strana (PDF, JPG, JPEG, PNG):",
                 type=["pdf", "jpg", "jpeg", "png"],
+                accept_multiple_files=True,
                 key="glavni_nalaz_upload",
             )
         with col_up2:
@@ -196,10 +197,15 @@ with rezim_tabs[0]:
             st.write("")
             pokreni_ocr = st.button("🔍 Očitaj parametre iz dokumenta", type="primary", use_container_width=True)
 
-        if uploaded_file is not None and pokreni_ocr:
+        if uploaded_files and pokreni_ocr:
             with st.spinner("Očitavam laboratorijski nalaz i usklađujem LIS nazive parametara..."):
-                file_bytes = uploaded_file.read()
-                sirovi_tekst = ekstraktuj_tekst_iz_fajla(file_bytes, uploaded_file.name)
+                svi_tekstovi = []
+                for uf in uploaded_files:
+                    fb = uf.read()
+                    txt_deo = ekstraktuj_tekst_iz_fajla(fb, uf.name)
+                    if txt_deo:
+                        svi_tekstovi.append(f"--- {uf.name} ---\n{txt_deo}")
+                sirovi_tekst = "\n\n".join(svi_tekstovi)
                 st.session_state["ocr_sirovi_tekst"] = sirovi_tekst
                 sirovi_parsirani = parsiraj_parametre_iz_teksta(sirovi_tekst)
                 prepoznati = {}
