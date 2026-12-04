@@ -202,10 +202,10 @@ def _koriguj_izgubljenu_decimalnu_tacku(kanon_param: str, val: float, izvorni_to
         return round(val, 2)
 
     if kanon_param == "Bazofili #":
-        if val >= 1.0:
+        if val > 0.25:
             for div in (1000.0, 100.0, 10.0):
                 cand = round(val / div, 2)
-                if 0.0 <= cand <= 0.5:
+                if 0.01 <= cand <= 0.25:
                     return cand
         return round(val, 2)
 
