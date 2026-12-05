@@ -847,127 +847,570 @@ def parsiraj_parametre_iz_teksta(tekst: str) -> Dict[str, float]:
     return rezultati
 
 
-def analiziraj_nalaz(
-    uneseni_parametri: Dict[str, float],
-    pol: str = "Muškarac",
-    godine: int = 45,
-    simptomi: str = "",
-    visina_cm: float = 0.0,
-    tezina_kg: float = 0.0,
+# =========================================================================
+# PROŠIRENA BAZA: ISHRANA, 7-DNEVNI JELOVNIK I LEKOVITO BILJE / RECEPTI
+# =========================================================================
+
+PRAVILA_ISHRANE_PO_PARAMETRU: Dict[str, Dict[str, Any]] = {
+    "Hemoglobin": {
+        "nisko": [
+            "Uključite namirnice bogate gvožđem (crveno meso u umerenim porcijama, džigerica, zeleno lisnato povrće, sočivo, pasulj, semenke bundeve) uz izvor vitamina C (paprika, limun, kivi, kupus) radi bolje apsorpcije.",
+            "Kafu, crni čaj i veće količine mlečnih proizvoda odvojite najmanje 1–2 sata od obroka bogatog gvožđem jer fitati, tanini i kalcijum smanjuju apsorpciju gvožđa."
+        ],
+        "visoko": [
+            "Održavajte redovnu i ravnomernu hidraciju tokom dana jer povišen hemoglobin često prati dehidrataciju ili gušću krv.",
+            "Izbegavajte prekomeran unos soli, alkohola i zaslađenih napitaka koji dodatno opterećuju cirkulaciju i gustinu krvi."
+        ]
+    },
+    "Eritrociti": {
+        "nisko": [
+            "Obezbedite dovoljan unos gvožđa, folata (zeleno lisnato povrće, mahunarke, avokado) i vitamina B12 kroz raznovrsne i nutritivno guste obroke."
+        ],
+        "visoko": [
+            "Pijte dovoljno vode tokom dana i pratite balans tečnosti, posebno pri toplijem vremenu ili pojačanoj fizičkoj aktivnosti."
+        ]
+    },
+    "Hematokrit": {
+        "nisko": [
+            "Kombinujte kvalitetne proteine, lisnato povrće i namirnice bogate gvožđem uz redovne obroke i oporavak."
+        ],
+        "visoko": [
+            "Viši hematokrit često ukazuje na nedovoljan unos vode — rasporedite unos tečnosti tokom celog dana i ograničite prekomeran unos soli i alkohola."
+        ]
+    },
+    "MCV": {
+        "nisko": [
+            "Mikrocitoza (niži MCV) najčešće ukazuje na manjak gvožđa — fokusirajte se na gvožđe + vitamin C i proverite feritin/gvožđe sa lekarom."
+        ],
+        "visoko": [
+            "Makrocitoza (viši MCV) može pratiti manjak vitamina B12/folata ili opterećenje jetre/alkohol — ograničite alkohol i obogatite ishranu povrćem i kvalitetnim namirnicama."
+        ]
+    },
+    "MCH": {
+        "nisko": [
+            "Manja količina hemoglobina po eritrocitu (niži MCH) upućuje na praćenje unosa gvožđa i vitamina C uz procenu lekara."
+        ],
+        "visoko": [
+            "Pratiti zajedno sa MCV, MCHC i kompletnom krvnom slikom uz umerenu i uravnoteženu ishranu."
+        ]
+    },
+    "MCHC": {
+        "nisko": [
+            "Niži MCHC (hipohromija) tipično se povezuje sa smanjenom zasićenošću eritrocita hemoglobinom usled manjka gvožđa."
+        ],
+        "visoko": [
+            "Uskladiti sa ostalim eritrocitnim parametrima i hidracijom."
+        ]
+    },
+    "Gvozdje": {
+        "nisko": [
+            "Jedite obroke bogate gvožđem u kombinaciji sa svežim povrćem bogatim vitaminom C; izbegavajte istovremeni unos većih količina mleka, čaja ili kafe."
+        ],
+        "visoko": [
+            "Ograničite samoinicijativno uzimanje suplemenata gvožđa i multivitamina sa gvožđem dok se nalaz ne razjasni sa lekarom."
+        ]
+    },
+    "Glukoza": {
+        "visoko": [
+            "Birajte namirnice niskog i srednjeg glikemijskog indeksa (integralne žitarice, mahunarke, povrće, orašasti plodovi) i uvek kombinujte ugljene hidrate sa proteinima, zdravim mastima i vlaknima.",
+            "Potpuno izbacite zaslađene sokove, slatkiše, belo pecivo i grickalice; kratka šetnja 10–15 minuta posle obroka pomaže stabilnijoj glikemiji."
+        ],
+        "nisko": [
+            "Jedite redovne, manje obroke na svakih 3–4 sata i nemojte preskakati doručak kako ne bi dolazilo do naglih padova šećera u krvi.",
+            "Uvek imajte pri ruci zdrav užinski balans (npr. šaka oraha/badema i voće ili integralni kreker sa sirom), posebno ako pijete terapiju za šećer."
+        ]
+    },
+    "AST": {
+        "visoko": [
+            "Zaštitite jetru izbegavanjem alkohola, pržene i duboko pohovane hrane, teških majoneza/sosova i prekomernog unosa šećera i fruktoze.",
+            "Uvedite kuvano i pirjano povrće (brokoli, karfiol, tikvice, cvekla, artičoka/maslačak), nemasne izvore proteina i umerene porcije."
+        ],
+        "nisko": [
+            "Samo po sebi niži AST retko je klinički značajan, ali je važno održavati redovnu ishranu sa dovoljno proteina i mikronutrijenata."
+        ]
+    },
+    "ALT": {
+        "visoko": [
+            "Pošto je ALT specifičniji za jetru, ključno je smanjiti masnu i prženu hranu, alkohol, zaslađene napitke i višak telesne mase kroz postepene promene navika.",
+            "Fokusirajte se na povrće, vlakna, maslinovo ulje u umerenoj količini, ribu i posno meso."
+        ],
+        "nisko": [
+            "Održavati uravnoteženu ishranu i dobru hidraciju."
+        ]
+    },
+    "LDH": {
+        "visoko": [
+            "Povišen LDH može pratiti ćelijski stres, upalu ili intenzivniji fizički napor — obezbedite oporavak, dobru hidraciju i izbegavajte nagla ekstremna naprezanja do procene lekara."
+        ],
+        "nisko": [
+            "Nema posebnih dijetetskih ograničenja."
+        ]
+    },
+    "Bilirubin ukupni": {
+        "visoko": [
+            "Ograničite alkohol, tešku masnu hranu i duže periode gladovanja (dugo gladovanje može privremeno podići indirektni bilirubin).",
+            "Jedite redovne, lagane obroke uz dovoljno tečnosti i povrća."
+        ],
+        "nisko": [
+            "Nema posebnih ograničenja u ishrani."
+        ]
+    },
+    "Ukupni proteini": {
+        "nisko": [
+            "Povećajte kvalitetan unos proteina kroz jaja, ribu, piletinu/ćuretinu, mladi sir, jogurt, pasulj, sočivo i semenke, uz proveru varenja i jetre/bubrega."
+        ],
+        "visoko": [
+            "Proverite hidraciju i unesite dovoljno vode tokom dana, uz konsultaciju sa lekarom radi tumačenja proteinskih frakcija i zapaljenja."
+        ]
+    },
+    "Albumin": {
+        "nisko": [
+            "Podržite sintezu albumina kroz redovan unos kvalitetnih proteina (riba, jaja, fermentisani mlečni proizvodi, mahunarke) i praćenje stanja jetre i bubrega."
+        ],
+        "visoko": [
+            "Najčešće prati dehidrataciju — poboljšajte dnevni unos vode i pratite elektrolite."
+        ]
+    },
+    "Urea": {
+        "visoko": [
+            "Smanjite prekomerne porcije mesa i koncentrovanih proteinskih dodataka, ograničite so i obezbedite ravnomernu hidraciju prema savetu lekara."
+        ],
+        "nisko": [
+            "Obezbedite dovoljan unos proteina i energije kroz uravnotežene obroke."
+        ]
+    },
+    "Kreatinin": {
+        "visoko": [
+            "Izbegavajte preterane količine crvenog mesa i kreatinskih suplemenata, smanjite unos soli i proverite bubrežnu funkciju i urin sa lekarom."
+        ],
+        "nisko": [
+            "Često odražava manju mišićnu masu — održavajte umerenu fizičku aktivnost i adekvatan unos proteina."
+        ]
+    },
+    "Mokracna kiselina": {
+        "visoko": [
+            "Smanjite unos namirnica bogatih purinima (iznutrice, sardine, inćuni, mesni ekstrakti/koncentrovane supe), ograničite alkohol (posebno pivo i žestoka pića) i napitke zaslađene fruktozom/kukuruznim sirupom.",
+            "Pijte dovoljno vode tokom dana i uključite trešnje/višnje, povrće i mlečne proizvode sa nižim sadržajem masti."
+        ],
+        "nisko": [
+            "Održavati uobičajenu, raznovrsnu ishranu."
+        ]
+    },
+    "Natrijum": {
+        "visoko": [
+            "Smanjite kuhinjsku so, suhomesnate proizvode, usoljene sireve, grickalice i konzervisanu hranu, a povećajte unos čiste vode tokom dana."
+        ],
+        "nisko": [
+            "Izbegavajte prekomerno nalivanje čistom vodom bez elektrolita i konsultujte lekara oko unosa soli i eventualne terapije (npr. diuretika)."
+        ]
+    },
+    "Kalijum": {
+        "visoko": [
+            "Ograničite namirnice veoma bogate kalijumom (suvo voće, banane u velikim količinama, paradajz sos, krompir u većim količinama, zamene za so na bazi kalijuma) i obavezno se javite lekaru."
+        ],
+        "nisko": [
+            "Uključite namirnice bogate kalijumom (spanać, blitva, avokado, tikvice, pasulj, jogurt, banana u umerenoj količini) uz nadzor lekara."
+        ]
+    },
+    "Hloridi": {
+        "visoko": [
+            "Smanjite unos soli i prerađene hrane i obezbedite adekvatnu hidraciju."
+        ],
+        "nisko": [
+            "Nadoknadite tečnost i elektrolite uravnoteženom ishranom i proverite uzrok gubitka tečnosti sa lekarom."
+        ]
+    },
+    "CRP": {
+        "visoko": [
+            "Primeni antiinflamatorni obrazac ishrane: više tamnozelenog i šarenog povrća, bobičastog voća, maslinovog ulja, plave ribe i semenki (lan, čia, orasi).",
+            "Smanjite rafinisane šećere, ultra-prerađenu hranu, trans i zasićene masti i alkohol."
+        ],
+        "nisko": [
+            "Nizak CRP je povoljan znak — nastavite sa protivupalnom, raznovrsnom ishranom."
+        ]
+    },
+    "Leukociti": {
+        "visoko": [
+            "Podržite organizam dovoljnim unosom tečnosti, vitaminima i mineralima iz povrća i voća, kvalitetnim snom i izbegavanjem iscrpljivanja dok se ne utvrdi uzrok."
+        ],
+        "nisko": [
+            "Obratite pažnju na higijenu hrane i ruku, izbegavajte kontakt sa obolelima i obezbedite nutritivno bogate obroke i odmor."
+        ]
+    },
+    "Trombociti": {
+        "visoko": [
+            "Održavajte dobru hidraciju i izbegavajte pušenje i dehidrataciju jer se reaktivno povišenje trombocita često javlja uz upalu ili manjak tečnosti."
+        ],
+        "nisko": [
+            "Izbegavajte alkohol i rizične aktivnosti sa većim rizikom od udaraca i modrica i pratite nalaz sa lekarom."
+        ]
+    },
+    "Urin pH": {
+        "nisko": [
+            "Kiseliji urin može pogodovati stvaranju određenih kristala — povećajte unos povrća, voća i vode, a smanjite prekomeran unos mesa i slatkih napitaka."
+        ],
+        "visoko": [
+            "Bazniji urin može pratiti određene urinarne promene ili ishranu — obezbedite dobru hidraciju i procenu nalaza urina."
+        ]
+    },
+    "Specificna tezina urina": {
+        "visoko": [
+            "Viša specifična težina najčešće ukazuje na koncentrovaniji urin i manji unos vode — povećajte postepen unos tečnosti tokom dana."
+        ],
+        "nisko": [
+            "Uskladite unos tečnosti sa žeđi i dnevnim aktivnostima."
+        ]
+    },
+    "Proteini u urinu": {
+        "visoko": [
+            "Ograničite unos soli, izbegavajte prekomerne količine proteina i obavezno uradite kontrolu urina i bubrežne funkcije sa lekarom."
+        ],
+        "nisko": [
+            "Uredan nalaz."
+        ]
+    },
+    "Sediment Leukociti": {
+        "visoko": [
+            "Povećajte unos vode radi ispiranja urinarnih puteva, ograničite alkohol, kafu i ljutu/kiselu hranu koja može iritirati bešiku i pratite nalaz sa lekarom."
+        ],
+        "nisko": [
+            "Uredan nalaz."
+        ]
+    },
+    "Sediment Eritrociti": {
+        "visoko": [
+            "Obezbedite dobru hidraciju, izbegavajte naporne aktivnosti do procene uzroka i obavezno proverite nalaz sedimenta urina sa lekarom."
+        ],
+        "nisko": [
+            "Uredan nalaz."
+        ]
+    },
+    "Kristali Ca oksalata": {
+        "visoko": [
+            "Povećajte unos vode tokom dana (da urin bude svetliji i ređi), umereno ograničite namirnice bogate oksalatima (spanać, cvekla, čokolada, kikiriki, bademi u velikim količinama), a kalcijum unosite normalno kroz obroke."
+        ],
+        "nisko": [
+            "Uredan nalaz."
+        ]
+    },
+}
+
+
+BAZA_RECEPATA_I_BILJA: Dict[str, Dict[str, Any]] = {
+    "krv_gvozdje": {
+        "naziv": "Tonik čaj od koprive i šipurka (podrška kod nižeg gvožđa/hemoglobina)",
+        "sastojci": "1 kašičica suvog lista koprive, 1 kašičica zdrobljenog šipurka, 250 ml vode",
+        "priprema": "Preliti koprivu i šipurak ključalom vodom, poklopiti i ostaviti 10–15 minuta, zatim procediti. Piti 1–2 šolje dnevno između obroka (ne neposredno uz lekove ili čaj/kafu).",
+        "napomena": "Nije zamena za terapiju gvožđem kada lekar propiše suplement; oprez kod niskog pritiska ili osetljivog želuca."
+    },
+    "jetra_varenje": {
+        "naziv": "Čajna mešavina za jetru i varenje (sikavica, maslačak i nana)",
+        "sastojci": "1 kašičica mlevenog semena sikavice, 1 kašičica korena/lista maslačka, 1/2 kašičice lista nane, 250 ml vode",
+        "priprema": "Preliti vrelom vodom, poklopiti 10 minuta i procediti (kod semena sikavice može se blago prokuvati 3–5 minuta). Piti 1–2 puta dnevno pre glavnih obroka.",
+        "napomena": "Izbegavati kod akutne opstrukcije žučnih puteva, žučnih kamenaca bez saveta lekara ili trudnoće/dojenja bez lekarske dozvole."
+    },
+    "urinarni_bubrezi": {
+        "naziv": "Biljni infuz za urinarni komfor i hidraciju (brezin list, kukuruzna svila i peršun)",
+        "sastojci": "1 kašičica brezinog lista, 1 kašičica kukuruzne svile, prstohvat lista peršuna, 250 ml vode",
+        "priprema": "Preliti ključalom vodom, ostaviti poklopljeno 10 minuta i procediti. Piti u manjim gutljajima tokom prepodneva i ranog popodneva uz dovoljno vode.",
+        "napomena": "Ne koristiti kod ozbiljnih srčanih ili bubrežnih otoka i insuficijencije bez izričite saglasnosti lekara."
+    },
+    "glukoza_metabolizam": {
+        "naziv": "Čaj od lista borovnice i cimeta (podrška metaboličkoj ravnoteži)",
+        "sastojci": "1 kašičica suvog lista borovnice, prstohvat cejlonskog cimeta, 250 ml vode",
+        "priprema": "List borovnice blago prokuvati 3 minuta, dodati cimet, skloniti sa vatre, poklopiti još 10 minuta i procediti. Piti 1–2 šolje dnevno.",
+        "napomena": "Ako već koristite lekove za snižavanje šećera u krvi ili insulin, pratite glukozu jer biljke mogu pojačati pad šećera."
+    },
+    "upala_imunitet_stres": {
+        "naziv": "Umirujući čaj od matičnjaka, kamilice i hajdučke trave",
+        "sastojci": "1 kašičica cveta kamilice, 1 kašičica lista matičnjaka, 1/2 kašičice hajdučke trave, 250 ml vode",
+        "priprema": "Preliti vrelom vodom, poklopiti 8–10 minuta i procediti. Pogodno u popodnevnim ili večernjim satima za opuštanje i bolji san.",
+        "napomena": "Oprez kod alergije na biljke iz porodice Asteraceae (ambrozija, kamilica, hajdučka trava)."
+    },
+    "mokracna_kiselina_zglobovi": {
+        "naziv": "Čaj od lista koprive i zlatnice (podrška izlučivanju i zglobnom komforu)",
+        "sastojci": "1 kašičica lista koprive, 1 kašičica herbe zlatnice, 250 ml vode",
+        "priprema": "Preliti vrelom vodom, ostaviti 10 minuta i procediti. Piti 1–2 puta dnevno uz dobar unos vode.",
+        "napomena": "Konsultovati lekara kod hroničnih bubrežnih tegoba ili terapije za giht/pritisak."
+    }
+}
+
+
+def _napravi_jelovnik_i_kupovinu(
+    odstupanja: List[Dict[str, Any]],
+    simptomi_low: str,
 ) -> Dict[str, Any]:
+    """
+    Kreia 7-dnevni jelovnik i strukturisan spisak za kupovinu prilagođen
+    odstupanjima u nalazu i simptomima korisnika.
+    """
+    param_set = {o.get("parametar") for o in odstupanja}
+    ima_glukoza = ("Glukoza" in param_set) or any(w in simptomi_low for w in ["šećer", "glukoz", "žeđ", "pospanost"])
+    ima_jetra = bool(param_set & {"AST", "ALT", "LDH", "Bilirubin ukupni"}) or any(w in simptomi_low for w in ["jetr", "žuč", "stomak", "varenj", "nadut", "mučnin"])
+    ima_krv_gvozdje = bool(param_set & {"Hemoglobin", "Eritrociti", "Hematokrit", "MCV", "MCH", "MCHC", "Gvozdje"}) or any(w in simptomi_low for w in ["malaksal", "umor", "bled", "gvožđ", "anem", "vrtoglav"])
+    ima_urin_bubrezi = bool(param_set & {"Urea", "Kreatinin", "Natrijum", "Kalijum", "Mokracna kiselina", "Urin pH", "Specificna tezina urina", "Proteini u urinu", "Sediment Leukociti", "Sediment Eritrociti", "Kristali Ca oksalata"}) or any(w in simptomi_low for w in ["bubreg", "urin", "mokren", "otok", "kristal", "giht"])
+
+    if ima_glukoza:
+        dani = [
+            ["Dan 1", "Ovsena kaša (bez šećera) sa čia semenkama, cimetom i nekoliko borovnica", "Pečena piletina ili ćuretina, brokoli i karfiol na pari, maslinovo ulje", "Krem čorba od tikvica i mladog sira + zelena salata"],
+            ["Dan 2", "Kajgana od 2 jajeta sa spanaćem i paradajzom + 1 kriška integralnog hleba", "Pečena skuša ili oslić, kupus salata sa limunom, mala porcija heljde", "Dinstana ćuretina sa boranijom i tikvicama"],
+            ["Dan 3", "Grčki jogurt ili mladi sir sa mlevenim lanom i orasima", "Junetina ili teletina sa povrćem (šargarepa, tikvice, paprika) bez zaprške", "Salata sa tunjevinom (u vodi/maslinovom ulju), krastavcem i rukolom"],
+            ["Dan 4", "Heljdina kaša sa bademima, cimetom i pola zelene jabuke", "Piletina na grilu, dinstani kelj/kupus i salata od krastavca", "Omlet sa pečurkama i mladim lukom + zelena salata"],
+            ["Dan 5", "Integralni tost sa namazom od avokada i 1 kuvanim jajetom", "Riba (pastrmka ili losos) pečena u rerni, prokelj/brokoli i kupus salata", "Ćureći ćufteti u sosu od paradajza i bilja + salata"],
+            ["Dan 6", "Kefir ili jogurt sa ovsenim mekinjama i semenkama suncokreta", "Dinstana piletina sa tikvicama i tikvom/šargarepom (umerena porcija)", "Potaž od karfiola i brokolija + parče mladog sira"],
+            ["Dan 7", "Palačinke od heljdinog brašna i jajeta (bez šećera) sa malinama", "Riba ili posno meso po izboru, bogata mešana salata sa maslinovim uljem", "Čorba od povrća sa komadićima piletine i zelenim biljem"],
+        ]
+        naslov = "7-dnevni jelovnik (stabilna glikemija, vlakna i balansirani obroci)"
+    elif ima_urin_bubrezi:
+        dani = [
+            ["Dan 1", "Ovsena kaša na vodi sa malo jabuke i semenki bundeve", "Kuvana piletina, tikvice, šargarepa i krastavac salata (malo soli)", "Potaž od krompira i tikvica (bez zaprške) + malo mladog sira"],
+            ["Dan 2", "1 kuvano jaje, integralno pecivo i blagi biljni čaj/voda", "Pečena riba (oslić/pastrmka) sa kuvanim pirinčem i zelenom salatom", "Pirjana boranija sa malo maslinovog ulja i začinskog bilja"],
+            ["Dan 3", "Pirinač ili kukuruzni griz (palenta) sa malo maslinovog ulja i jogurtom", "Dinstana ćuretina sa karfiolom i šargarepom", "Salata od krastavca, tikvica i malo sira + integralni hleb"],
+            ["Dan 4", "Integralni hleb sa malo neslanog putera i svežim krastavcem/paprikom", "Kuvana teletina ili piletina sa povrćem i salatom", "Čorba od povrća sa prosom ili heljdom (umereno)"],
+            ["Dan 5", "Ovsene pahuljice sa kruškom ili jabukom i malo cimeta", "Pečeni oslić sa kuvanom tikvicom i blitvom (uz konsultaciju kod kristala)", "Lagani omlet sa povrćem + zelena salata"],
+            ["Dan 6", "Proja/kukuruzni hleb sa malo mladog sira i čaj/voda", "Dinstano belo meso sa tikvicama i šargarepom", "Krem čorba od bundeve/tikvica i krastavac salata"],
+            ["Dan 7", "Kefir/jogurt sa malo ovsenih pahuljica i voćem", "Riba ili posno meso po izboru sa kuvanim povrćem i salatom", "Lagana večera: kuvano povrće i malo mladog sira"],
+        ]
+        naslov = "7-dnevni jelovnik (podrška hidraciji, urinarnom komforu i rasterećenju)"
+    elif ima_krv_gvozdje:
+        dani = [
+            ["Dan 1", "Ovsena kaša sa semenkama bundeve, aronijom/bobičastim voćem i limunom", "Junetina ili teletina sa spanaćem/blitvom i salatom od sveže paprike (vitamin C)", "Potaž od sočiva i povrća + salata"],
+            ["Dan 2", "2 jajeta sa paprikom i peršunom + integralni hleb", "Pečena džigerica ili piletina (umereno) uz kupus salatu sa limunom", "Dinstani pasulj ili leblebija sa povrćem i salatom"],
+            ["Dan 3", "Kefir/jogurt sa ovsenim pahuljicama i malo suve šljive/kajsije", "Riba (skuša/losos/oslić) sa kuvanim povrćem i salatom od cvekle", "Čorba od povrća sa ćuretinom i zelenim lisnatim povrćem"],
+            ["Dan 4", "Integralni tost sa pastom od leblebije (humus) i paprikom", "Dinstana junetina ili ćuretina sa brokolijem i salatom od rukole", "Krem čorba od tikvica i mladog sira"],
+            ["Dan 5", "Kaša od heljde sa semenkama suncokreta i citrusnim voćem/kivijem", "Piletina sa povrćem i salatom od svežeg kupusa", "Salata sa jajima, pasuljem, krastavcem i peršunom"],
+            ["Dan 6", "Omlet sa spanaćem i pečurkama + integralno pecivo", "Riba ili posno meso uz povrće i salatu sa limunovim sokom", "Potaž od povrća i integralnog pirinča"],
+            ["Dan 7", "Ovsena kaša sa cimetom, semenkama bundeve i voćem", "Dinstano meso po izboru sa mešanom salatom", "Lagana čorba od povrća i parče sira"],
+        ]
+        naslov = "7-dnevni jelovnik (fokus na gvožđe, vitamin C i oporavak krvne slike)"
+    elif ima_jetra:
+        dani = [
+            ["Dan 1", "Ovsena kaša sa kuvanom jabukom i cimetom (bez šećera)", "Kuvana ili grilovana piletina, bareni brokoli i šargarepa, malo maslinovog ulja", "Lagani potaž od tikvica i zelenog povrća"],
+            ["Dan 2", "Kuvano jaje ili belanca sa mladim sirom i integralnim hlebom", "Pečeni oslić ili pastrmka sa barenim krompirom/pirinčem i zelenom salatom", "Dinstana boranija sa malo maslinovog ulja"],
+            ["Dan 3", "Heljdina kaša sa malo svežeg bilja i povrća", "Dinstana ćuretina sa tikvicama i karfiolom", "Salata od krastavca, rukole i malo mladog sira"],
+            ["Dan 4", "Nemastan jogurt ili kefir sa ovsenim pahuljicama", "Kuvana junetina/teletina sa šargarepom, cveklom i kupus salatom", "Čorba od povrća bez zaprške"],
+            ["Dan 5", "Integralni tost sa mladim sirom i paradajzom/krastavcem", "Riba na pari ili u rerni sa povrćem i salatom", "Pirjane tikvice i pečurke (umereno) + salata"],
+            ["Dan 6", "Kaša od prosa ili ovsa sa malo voća", "Piletina sa povrćem (brokoli, tikvice) i malo maslinovog ulja", "Lagana čorba od povrća i malo sira"],
+            ["Dan 7", "Ovsena kaša sa cimetom i jabukom", "Riba ili posno meso uz kuvano povrće i salatu", "Lagana večera: čorba od povrća"],
+        ]
+        naslov = "7-dnevni jelovnik (rasterećenje jetre i varenja — lagano i bez prženja)"
+    else:
+        dani = [
+            ["Dan 1", "Ovsena kaša sa semenkama i voćem", "Čorba od povrća, piletina ili riba, zelena salata", "Potaž od tikvica i mladog sira"],
+            ["Dan 2", "Jaja (na oko ili kuvana) sa povrćem i integralnim hlebom", "Dinstana ćuretina ili riba, kuvano povrće, kupus salata", "Kefir ili jogurt sa malo ovsenih pahuljica"],
+            ["Dan 3", "Heljdina ili ovsena kaša sa orašastim plodovima i voćem", "Posno meso ili riba sa povrćem i mešanom salatom", "Čorba od povrća i malo mladog sira"],
+            ["Dan 4", "Integralni sendvič sa mladim sirom, povrćem i zelenilom", "Dinstana piletina sa povrćem i salatom", "Potaž od povrća sa malo maslinovog ulja"],
+            ["Dan 5", "Jogurt ili kefir sa semenkama (lan, čia, suncokret) i voćem", "Riba pečena u rerni sa povrćem i salatom", "Lagana večera: povrće i sir/jaja"],
+            ["Dan 6", "Ovsena kaša sa cimetom i jabukom/bobičastim voćem", "Dinstano meso ili mahunarke sa povrćem i salatom", "Krem čorba od povrća"],
+            ["Dan 7", "Jaja i integralni hleb sa svežim povrćem", "Riba ili meso po izboru sa bogatom salatom", "Lagana čorba od povrća i biljni čaj"],
+        ]
+        naslov = "7-dnevni jelovnik (uravnotežena mediteransko-domaća ishrana)"
+
+    kupovina = [
+        "Povrće: tikvice, brokoli, karfiol, spanać/blitva, kupus, šargarepa, krastavac, paprika, zelena salata, cvekla, beli i crni luk",
+        "Voće: limun, jabuke, bobičasto voće/borovnice, kruške ili citrusi (u skladu sa glikemijom)",
+        "Proteini i mlečno: piletina/ćuretina, riba (oslić/pastrmka/skuša), jaja, mladi sir, kefir ili grčki jogurt, pasulj/sočivo",
+        "Žitarice i semenke: ovsene pahuljice, heljda, integralni hleb/pirinač, semenke bundeve, lan, čia, orasi/bademi",
+        "Osnovno i bilje: hladno ceđeno maslinovo ulje, cimet, peršun, čajevi (kopriva, šipurak, nana, kamilica, brezin list)",
+    ]
+
+    return {
+        "naslov": naslov,
+        "dani": dani,
+        "lista_kupovina": kupovina,
+    }
+
+
+def analiziraj_nalaz(
+    parametri: Dict[str, float],
+    pol: str = "Muškarac",
+    godine: int = 35,
+    simptomi: str = "",
+    lekovi: str = "",
+    kvalitativni_urin: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    """
+    Centralna funkcija analize:
+    - ocenjuje unete LIS parametre prema polu i uzrastu
+    - izračunava zbirne zdravstvene indekse
+    - kreira detaljna tumačenja odstupanja, proširenu ishranu i savete,
+      7-dnevni jelovnik + spisak kupovine, kao i recepte i lekovito bilje.
+    """
     svi_rezultati: List[Dict[str, Any]] = []
     odstupanja: List[Dict[str, Any]] = []
+    detaljna_tumacenja: List[Dict[str, Any]] = []
 
-    for param_raw, val in uneseni_parametri.items():
-        kanon = normalizuj_naziv_parametra(param_raw)
-        lis_info = dohvati_lis_opseg(kanon)
-        if not lis_info:
+    for p_raw, v_raw in (parametri or {}).items():
+        kanon = normalizuj_naziv_parametra(p_raw)
+        if kanon not in LIS_PARAMETRI_REF:
             continue
-        min_v, max_v, jed, kat, _ = lis_info
-        status = oceni_lis_vrednost(kanon, float(val))
-        ref_str = formatiraj_ref_tekst(kanon).replace("Ref: ", "")
+        try:
+            val = float(v_raw)
+        except Exception:
+            continue
+        if val <= 0.0:
+            continue
+
+        status = oceni_lis_vrednost(kanon, val, pol=pol)
+        ref_txt = formatiraj_ref_tekst(kanon, pol=pol).replace("Ref: ", "")
+        opseg = dohvati_lis_opseg(kanon, pol=pol)
+        jedinica = opseg[2] if opseg else ""
 
         stavka = {
             "parametar": kanon,
-            "kategorija": kat,
-            "vrednost": round(float(val), 2),
-            "jedinica": jed,
-            "referentni_opseg": ref_str,
-            "min": min_v,
-            "max": max_v,
+            "vrednost": round(val, 3 if kanon in ("Bazofili #", "Specificna tezina urina") else 2),
+            "jedinica": jedinica,
+            "referentni_opseg": ref_txt,
             "status": status,
         }
         svi_rezultati.append(stavka)
+
         if status != "U referentnom opsegu":
             odstupanja.append(stavka)
+            smer = "nisko" if ("Ispod" in status or "(L)" in status) else "visoko"
+            tum_baza = TUMACENJA_PARAMETARA.get(kanon, {})
+            detaljna_tumacenja.append({
+                "parametar": kanon,
+                "vrednost": stavka["vrednost"],
+                "jedinica": jedinica,
+                "referentni_opseg": ref_txt,
+                "status": status,
+                "smer": "Sniženo (L)" if smer == "nisko" else "Povišeno (H)",
+                "sta_je": tum_baza.get("sta_je", f"Laboratorijski parametar {kanon}."),
+                "znacenje_smera": tum_baza.get(smer, f"Vrednost parametra {kanon} je {status.lower()}."),
+                "uzroci": tum_baza.get("uzroci", "Potrebno sagledati uz kliničku sliku i savet lekara."),
+                "resavanje": tum_baza.get("resavanje", "Ponoviti ili konsultovati lekara uz praćenje simptoma."),
+            })
 
-    indeksi: List[Dict[str, Any]] = []
-    if visina_cm > 0 and tezina_kg > 0:
-        bmi = tezina_kg / ((visina_cm / 100.0) ** 2)
-        indeksi.append({
-            "Indeks": "BMI (Indeks telesne mase)",
-            "Vrednost": round(bmi, 1),
-            "Referentni opseg": "18.5 - 24.9",
-            "Napomena": "Izračunato na osnovu visine i težine",
-        })
+    # Zdravstveni indeksi (0-100 procena usklađenosti sa referentnim opsegom)
+    ukupno = len(svi_rezultati)
+    urednih = ukupno - len(odstupanja)
+    skor_opsti = round((urednih / ukupno) * 100, 1) if ukupno > 0 else 100.0
 
-    upozorenja_lekovi: List[str] = []
-    simp_low = (simptomi or "").lower()
-    if any(k in simp_low for k in ["aspirin", "antikoag", "varfarin", "klpidogrel", "klopidogrel"]):
-        upozorenja_lekovi.append("Navedena je terapija koja utiče na zgrušavanje/krvarenje – svaku promenu ili uvođenje preparata uskladite sa lekarom.")
-    if any(k in simp_low for k in ["metformin", "insulin", "glukofaž", "glukofaz"]):
-        upozorenja_lekovi.append("Navedena je terapija za regulaciju šećera – redovno pratite glikemiju i konsultujte lekara.")
+    def _podskor(kljucevi: List[str]) -> float:
+        pod = [r for r in svi_rezultati if r["parametar"] in kljucevi]
+        if not pod:
+            return 100.0
+        ok = sum(1 for r in pod if r["status"] == "U referentnom opsegu")
+        return round((ok / len(pod)) * 100, 1)
 
-    if not odstupanja:
+    indeksi = {
+        "opsti_skor": skor_opsti,
+        "krvna_slika": _podskor(["Leukociti", "Eritrociti", "Hemoglobin", "Hematokrit", "MCV", "MCH", "MCHC", "Trombociti", "MPV"]),
+        "metabolizam_jetra": _podskor(["Glukoza", "AST", "ALT", "LDH", "Bilirubin ukupni", "Ukupni proteini", "Albumin", "Mokracna kiselina", "CRP"]),
+        "bubreg_urin": _podskor(["Urea", "Kreatinin", "Natrijum", "Kalijum", "Hloridi", "Urin pH", "Specificna tezina urina", "Proteini u urinu", "Sediment Leukociti", "Sediment Eritrociti", "Kristali Ca oksalata"]),
+    }
+
+    if ukupno == 0:
+        tumacenje = "Nisu uneti numerički parametri za analizu. Unesite rezultate u Koraku 2 ili otpremite nalaz u Koraku 1."
+    elif not odstupanja:
         tumacenje = (
-            f"**Zaključak prema LIS referentnim vrednostima:** Svi analizirani parametri ({len(svi_rezultati)}) "
-            f"nalaze se u okviru referentnih opsega prikazanih na laboratorijskom nalazu."
+            f"**Zaključak prema LIS referentnim vrednostima:** Svi analizirani parametri ({ukupno}) "
+            f"nalaze se u referentnom opsegu za pol ({pol}) i uzrast ({godine} god.)."
         )
     else:
-        opis_odst = ", ".join(f"{o['parametar']} ({o['vrednost']} {o['jedinica']} – {o['status']})" for o in odstupanja)
+        lista_odst = ", ".join(f"{o['parametar']} ({o['vrednost']} {o['jedinica']} — {o['status']})" for o in odstupanja)
         tumacenje = (
-            f"**Zaključak prema LIS referentnim vrednostima:** Od {len(svi_rezultati)} analiziranih parametara, "
-            f"odstupanja su uočena kod sledećih parametara: {opis_odst}. "
-            f"Nalaz je informativnog karaktera i potrebno ga je sagledati zajedno sa lekarom i kliničkom slikom."
+            f"**Zaključak prema LIS referentnim vrednostima:** Od {ukupno} analiziranih parametara, "
+            f"**{len(odstupanja)}** pokazuje odstupanje: {lista_odst}. "
+            f"Rezultate je potrebno sagledati zajedno sa tegobama i uz savet lekara."
         )
+
+    simp_low = (simptomi or "").lower()
+    lek_low = (lekovi or "").lower()
+
+    upozorenja_lekovi: List[str] = []
+    if any(k in lek_low for k in ["aspirin", "andol", "klpidogrel", "plavix", "varfarin", "farfarin", "sintrom", "eliquis", "xarelto", "pradaxa", "antikoag"]):
+        upozorenja_lekovi.append("Pošto koristite terapiju koja utiče na zgrušavanje krvi, budite oprezni sa biljnim preparatima i suplementima koji mogu uticati na krvarenje ili metabolizam lekova i posavetujte se sa lekarom.")
+    if any(k in lek_low for k in ["metformin", "glukophage", "siofor", "insulin", "glimepirid", "gliclazid"]):
+        upozorenja_lekovi.append("Uz terapiju za regulaciju šećera u krvi važno je izbegavati naglo preskakanje obroka i pratiti glikemiju pri promeni ishrane ili uvođenju biljnih čajeva.")
+    if any(k in lek_low for k in ["enalapril", "lisino", "ramipril", "losartan", "valsartan", "furosemid", "lasix", "spironolakton", "diuretik", "pritisak"]):
+        upozorenja_lekovi.append("Uz lekove za krvni pritisak ili diuretike pratite elektrolite (natrijum, kalijum) i hidraciju, i budite oprezni sa biljnim čajevima koji pojačavaju izlučivanje tečnosti.")
 
     ishrana: List[str] = []
     recepti_bilje: List[str] = []
     alternativa: List[str] = []
     preporuceni_smbk: List[Dict[str, str]] = [SMBK_KATALOG[0], SMBK_KATALOG[1]]
+    dodati_recept_kljucevi = set()
+
+    def _dodaj_recept(r_key: str) -> None:
+        if r_key in dodati_recept_kljucevi or r_key not in BAZA_RECEPATA_I_BILJA:
+            return
+        dodati_recept_kljucevi.add(r_key)
+        rb = BAZA_RECEPATA_I_BILJA[r_key]
+        recepti_bilje.append(
+            f"**{rb['naziv']}** — *Sastojci:* {rb['sastojci']}. *Priprema:* {rb['priprema']} *Napomena:* {rb['napomena']}"
+        )
 
     for o in odstupanja:
         p = o["parametar"]
-        if p in ("Hemoglobin", "Eritrociti", "Hematokrit", "Gvozdje"):
-            ishrana.append("Uključiti namirnice bogate gvožđem i vitaminom C radi bolje apsorpcije, uz izbegavanje kafe i čaja neposredno uz obrok.")
-            recepti_bilje.append("Blagi čaj od koprive ili šipurka kao dopuna ishrani, uz proveru statusa gvožđa i krvne slike.")
-        elif p in ("Glukoza",):
-            ishrana.append("Fokus na obroke sa nižim glikemijskim indeksom, više vlakana, povrća i kvalitetnih proteina uz redovne obroke.")
-        elif p in ("AST", "ALT", "LDH", "Bilirubin ukupni"):
-            ishrana.append("Smanjiti prženu i tešku masnu hranu i alkohol; prednost dati kuvanom povrću, žitaricama i umerenim porcijama.")
-            alternativa.append("Semenu sikavice se tradicionalno pridaje uloga podrške funkciji jetre.")
+        st_txt = o["status"]
+        smer = "nisko" if ("Ispod" in st_txt or "(L)" in st_txt) else "visoko"
+
+        p_pravila = PRAVILA_ISHRANE_PO_PARAMETRU.get(p, {})
+        for sav in p_pravila.get(smer, []):
+            if sav not in ishrana:
+                ishrana.append(sav)
+
+        if p in ("Hemoglobin", "Eritrociti", "Hematokrit", "MCV", "MCH", "MCHC", "Gvozdje"):
+            _dodaj_recept("krv_gvozdje")
+            alt_msg = "Kopriva (Urtica dioica) i šipurak (Rosa canina) tradicionalno se koriste kao dopuna kod blažeg umora i nutritivne podrške crvenoj krvnoj lozi."
+            if alt_msg not in alternativa:
+                alternativa.append(alt_msg)
+        elif p == "Glukoza":
+            _dodaj_recept("glukoza_metabolizam")
+            alt_msg = "List borovnice (Vaccinium myrtillus) i cimet se u fitoterapiji koriste kao podrška metaboličkom balansu uz korigovanu ishranu."
+            if alt_msg not in alternativa:
+                alternativa.append(alt_msg)
+        elif p in ("AST", "ALT", "LDH", "Bilirubin ukupni", "Ukupni proteini", "Albumin"):
+            _dodaj_recept("jetra_varenje")
+            alt_msg = "Seme sikavice / gujine trave (Silybum marianum) i koren maslačka (Taraxacum officinale) tradicionalno se koriste za podršku funkciji jetre i varenju."
+            if alt_msg not in alternativa:
+                alternativa.append(alt_msg)
             if SMBK_KATALOG[2] not in preporuceni_smbk:
                 preporuceni_smbk.append(SMBK_KATALOG[2])
-        elif p in ("Urea", "Kreatinin", "Urin pH", "Specificna tezina urina", "Proteini u urinu", "Sediment Leukociti", "Sediment Eritrociti", "Kristali Ca oksalata"):
-            ishrana.append("Obezbediti ravnomeran unos tečnosti tokom dana i prilagoditi unos soli prema savetu lekara.")
-            recepti_bilje.append("Biljni čajevi za urinarni komfor (npr. kukuruzna svila ili brezin list) uz konsultaciju sa lekarom.")
+        elif p in ("Urea", "Kreatinin", "Natrijum", "Kalijum", "Hloridi", "Urin pH", "Specificna tezina urina", "Proteini u urinu", "Sediment Leukociti", "Sediment Eritrociti", "Kristali Ca oksalata"):
+            _dodaj_recept("urinarni_bubrezi")
+            alt_msg = "Brezin list i brezin sok, kukuruzna svila i zlatnica tradicionalno se koriste za podršku urinarnom komforu i održavanju hidracije."
+            if alt_msg not in alternativa:
+                alternativa.append(alt_msg)
+        elif p == "Mokracna kiselina":
+            _dodaj_recept("mokracna_kiselina_zglobovi")
+            alt_msg = "List koprive, zlatnica i ekstrakt višnje/trešnje često se pominju u tradicionalnoj podršci izlučivanju mokraćne kiseline."
+            if alt_msg not in alternativa:
+                alternativa.append(alt_msg)
+        elif p in ("CRP", "Leukociti", "Neutrofili %", "Limfociti %", "Monociti %", "Eozinofili %", "Bazofili %", "Neutrofili #", "Limfociti #", "Monociti #", "Eozinofili #", "Bazofili #", "Trombociti", "MPV"):
+            _dodaj_recept("upala_imunitet_stres")
 
-    jelovnik_7_dana = {
-        "naslov": "7-dnevni okvirni jelovnik (prilagođen raznovrsnoj ishrani)",
-        "dani": [
-            ["Dan 1", "Ovsena kaša sa semenkama i bobičastim voćem", "Čorba od povrća, piletina ili riba, zelena salata", "Potaž od tikvica i mladog sira"],
-            ["Dan 2", "Integralni tost, kuvano jaje i krastavac", "Dinstana ćuretina, integralni pirinač, kupus salata", "Grilovano povrće i komad belog mesa"],
-            ["Dan 3", "Jogurt ili kefir sa chia semenkama i jabukom", "Pastrmka ili oslić, bareni krompir i blitva", "Supa od povrća i salata sa maslinovim uljem"],
-            ["Dan 4", "Projara od heljde i kiselog mleka", "Juneći ili ćureći gulaš sa povrćem, zelena salata", "Omlet sa spanaćem i paradajzom"],
-            ["Dan 5", "Kaša od prosa sa cimetom i kruškom", "Pečena piletina, boranija i kupus salata", "Riblja čorba ili tunjevina sa svežim povrćem"],
-            ["Dan 6", "Kajgana sa pečurkama i integralnim hlebom", "Varivo od sočiva ili pasulja uz salatu", "Potaž od bundeve i mladi sir"],
-            ["Dan 7", "Palačinke od integralnog brašna sa voćem", "Dinstano meso sa povrćem i salatom", "Lagana večera: kiselo mleko i povrće"],
-        ],
-        "lista_kupovina": [
-            "Povrće: tikvice, spanać, blitva, kupus, šargarepa, krastavac, paradajz, paprika, luk",
-            "Žitarice i mahunarke: ovsene pahuljice, heljda, proso, integralni pirinač, sočivo",
-            "Proteini i mlečno: jaja, riba, živinsko meso, jogurt, kefir, mladi sir",
-            "Dodaci: hladno ceđeno ulje, semenke, sveže voće i začinsko bilje",
-        ],
-    }
+    # Dodatno povezivanje sa tegobama/simptomima korisnika ako nisu već pokrivene odstupanjima
+    if any(w in simp_low for w in ["stres", "nesanic", "san", "nervoz", "anksioz", "glavobolj"]):
+        _dodaj_recept("upala_imunitet_stres")
+        s_sav = "Kod tegoba povezanih sa stresom, napetošću i lošim snom korisno je izbegavati kofein i teške obroke kasno uveče, uvesti redovan ritam spavanja i lagane šetnje."
+        if s_sav not in ishrana:
+            ishrana.append(s_sav)
+    if any(w in simp_low for w in ["umor", "malaksal", "iscrplj", "vrtoglav"]):
+        _dodaj_recept("krv_gvozdje")
+    if any(w in simp_low for w in ["stomak", "varenj", "nadut", "jetr", "žuč"]):
+        _dodaj_recept("jetra_varenje")
+    if any(w in simp_low for w in ["urin", "mokren", "bubreg", "otok"]):
+        _dodaj_recept("urinarni_bubrezi")
 
+    # Ako nema nijednog odstupanja ni specifičnog simptoma, obezbeđujemo osnovne preventivne recepte i savete
+    if not ishrana:
+        ishrana = [
+            "Održavajte raznovrsnu ishranu sa svakodnevnim unosom svežeg i kuvanog povrća, vlakana, kvalitetnih proteina i dovoljne količine vode.",
+            "Smanjite unos ultra-prerađene hrane, viška soli, šećera i alkohola radi dugoročne metaboličke i kardiovaskularne prevencije.",
+        ]
+    if not recepti_bilje:
+        _dodaj_recept("upala_imunitet_stres")
+        _dodaj_recept("urinarni_bubrezi")
+    if not alternativa:
+        alternativa = [
+            "Umerena upotreba biljnih čajeva (kopriva, šipurak, kamilica, nana, brezin list) može biti korisna dopuna zdravim životnim navikama uz uvažavanje individualne tolerancije.",
+        ]
+
+    jelovnik_7_dana = _napravi_jelovnik_i_kupovinu(odstupanja, simp_low)
     datum_kontrole = (datetime.now() + timedelta(days=30)).strftime("%d.%m.%Y.")
-
-    detaljna_tumacenja = []
-    for o in odstupanja:
-        dt = dohvati_detaljno_tumacenje(o["parametar"])
-        smer = "SNIŽENO (Ispod referentnog opsega)" if "Ispod" in o["status"] else "POVIŠENO (Iznad referentnog opsega)"
-        detaljna_tumacenja.append({
-            "parametar": o["parametar"],
-            "vrednost": o["vrednost"],
-            "jedinica": o["jedinica"],
-            "referentni_opseg": o["referentni_opseg"],
-            "smer": smer,
-            "sta_je": dt["sta_je"],
-            "znacenje_smera": dt["nisko"] if "Ispod" in o["status"] else dt["visoko"],
-            "uzroci": dt["uzroci"],
-            "resavanje": dt["resavanje"],
-        })
 
     return {
         "svi_rezultati": svi_rezultati,
@@ -977,6 +1420,7 @@ def analiziraj_nalaz(
         "upozorenja_lekovi": upozorenja_lekovi,
         "ai_tumacenje": tumacenje,
         "ishrana": ishrana,
+        "jelovnik": jelovnik_7_dana,
         "jelovnik_7_dana": jelovnik_7_dana,
         "recepti_bilje": recepti_bilje,
         "alternativa": alternativa,
@@ -992,7 +1436,6 @@ def analiziraj_nalaz(
         "sqlite_dodaci": [],
         "datum_kontrole": datum_kontrole,
     }
-
 
 def uporedi_dva_nalaza(
     p_stari: Dict[str, float],

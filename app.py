@@ -411,6 +411,9 @@ with rezim_tabs[0]:
             ])
 
             with r_tab1:
+                if rezultat.get("upozorenja_lekovi"):
+                    for up in rezultat["upozorenja_lekovi"]:
+                        st.warning(f"⚠️ **Napomena uz terapiju:** {up}")
                 if rezultat["ishrana"]:
                     for stavka in rezultat["ishrana"]:
                         st.markdown(f"- {stavka}")
