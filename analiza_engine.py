@@ -1222,13 +1222,20 @@ def _napravi_jelovnik_i_kupovinu(
 
 
 def analiziraj_nalaz(
-    parametri: Dict[str, float],
+    parametri: Optional[Dict[str, float]] = None,
     pol: str = "Muškarac",
     godine: int = 35,
     simptomi: str = "",
     lekovi: str = "",
     kvalitativni_urin: Optional[Dict[str, str]] = None,
+    uneseni_parametri: Optional[Dict[str, float]] = None,
+    visina_cm: Optional[float] = None,
+    tezina_kg: Optional[float] = None,
+    **kwargs: Any,
 ) -> Dict[str, Any]:
+    izvor_parametara = uneseni_parametri if uneseni_parametri is not None else (parametri or {})
+    if lekovi is None and kwargs.get("lekovi"):
+        lekovi = str(kwargs.get("lekovi"))
     """
     Centralna funkcija analize:
     - ocenjuje unete LIS parametre prema polu i uzrastu
@@ -1240,7 +1247,7 @@ def analiziraj_nalaz(
     odstupanja: List[Dict[str, Any]] = []
     detaljna_tumacenja: List[Dict[str, Any]] = []
 
-    for p_raw, v_raw in (parametri or {}).items():
+    for p_raw, v_raw in izvor_parametara.items():
         kanon = normalizuj_naziv_parametra(p_raw)
         if kanon not in LIS_PARAMETRI_REF:
             continue
@@ -1251,9 +1258,9 @@ def analiziraj_nalaz(
         if val <= 0.0:
             continue
 
-        status = oceni_lis_vrednost(kanon, val, pol=pol)
-        ref_txt = formatiraj_ref_tekst(kanon, pol=pol).replace("Ref: ", "")
-        opseg = dohvati_lis_opseg(kanon, pol=pol)
+        status = oceni_lis_vrednost(kanon, val)
+        ref_txt = formatiraj_ref_tekst(kanon).replace("Ref: ", "")
+        opseg = dohvati_lis_opseg(kanon)
         jedinica = opseg[2] if opseg else ""
 
         stavka = {
@@ -1294,12 +1301,21 @@ def analiziraj_nalaz(
         ok = sum(1 for r in pod if r["status"] == "U referentnom opsegu")
         return round((ok / len(pod)) * 100, 1)
 
-    indeksi = {
-        "opsti_skor": skor_opsti,
-        "krvna_slika": _podskor(["Leukociti", "Eritrociti", "Hemoglobin", "Hematokrit", "MCV", "MCH", "MCHC", "Trombociti", "MPV"]),
-        "metabolizam_jetra": _podskor(["Glukoza", "AST", "ALT", "LDH", "Bilirubin ukupni", "Ukupni proteini", "Albumin", "Mokracna kiselina", "CRP"]),
-        "bubreg_urin": _podskor(["Urea", "Kreatinin", "Natrijum", "Kalijum", "Hloridi", "Urin pH", "Specificna tezina urina", "Proteini u urinu", "Sediment Leukociti", "Sediment Eritrociti", "Kristali Ca oksalata"]),
-    }
+    s_kks = _podskor(["Leukociti", "Eritrociti", "Hemoglobin", "Hematokrit", "MCV", "MCH", "MCHC", "Trombociti", "MPV"])
+    s_met = _podskor(["Glukoza", "AST", "ALT", "LDH", "Bilirubin ukupni", "Ukupni proteini", "Albumin", "Mokracna kiselina", "CRP"])
+    s_bub = _podskor(["Urea", "Kreatinin", "Natrijum", "Kalijum", "Hloridi", "Urin pH", "Specificna tezina urina", "Proteini u urinu", "Sediment Leukociti", "Sediment Eritrociti", "Kristali Ca oksalata"])
+
+    indeksi_lista: List[Dict[str, Any]] = [
+        {"Indeks": "Opšti skor usklađenosti", "Vrednost": skor_opsti, "Status": "Dobar" if skor_opsti >= 80 else "Za praćenje"},
+        {"Indeks": "Krvna slika (KKS)", "Vrednost": s_kks, "Status": "Uredno" if s_kks >= 80 else "Odstupanja"},
+        {"Indeks": "Metabolizam i jetra", "Vrednost": s_met, "Status": "Uredno" if s_met >= 80 else "Odstupanja"},
+        {"Indeks": "Bubrezi, elektroliti i urin", "Vrednost": s_bub, "Status": "Uredno" if s_bub >= 80 else "Odstupanja"},
+    ]
+    if visina_cm and tezina_kg and float(visina_cm) > 0:
+        bmi_val = round(float(tezina_kg) / ((float(visina_cm) / 100.0) ** 2), 1)
+        bmi_st = "Normalan (18.5-24.9)" if 18.5 <= bmi_val < 25.0 else ("Povišen" if bmi_val >= 25.0 else "Snižen")
+        indeksi_lista.append({"Indeks": "ITM / BMI", "Vrednost": bmi_val, "Status": bmi_st})
+    indeksi = indeksi_lista
 
     if ukupno == 0:
         tumacenje = "Nisu uneti numerički parametri za analizu. Unesite rezultate u Koraku 2 ili otpremite nalaz u Koraku 1."
