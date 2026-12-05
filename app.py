@@ -250,6 +250,98 @@ def _dohvati_admin_lozinku() -> str:
 
 
 
+
+def _gemini_ocr_iz_slike(file_bytes: bytes, filename: str, lis_nazivi: list) -> dict:
+    """
+    Poziva Gemini Vision REST API (preko st.secrets["GEMINI_API_KEY"]) radi OCR očitanja
+    slike/PDF nalaza i vraća {"tekst": "...", "parametri": {...}}.
+    Ako nema API ključa ili dođe do greške, vraća prazan rezultat da bi se koristio lokalni OCR.
+    """
+    api_key = ""
+    try:
+        for k_s in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
+            if k_s in st.secrets and str(st.secrets[k_s]).strip():
+                api_key = str(st.secrets[k_s]).strip()
+                break
+    except Exception:
+        pass
+    if not api_key:
+        api_key = os.environ.get("GEMINI_API_KEY", "").strip() or os.environ.get("GOOGLE_API_KEY", "").strip()
+    if not api_key:
+        return {"tekst": "", "parametri": {}}
+
+    ext = (filename or "").lower().rsplit(".", 1)[-1] if "." in (filename or "") else "jpg"
+    mime_map = {
+        "jpg": "image/jpeg",
+        "jpeg": "image/jpeg",
+        "png": "image/png",
+        "webp": "image/webp",
+        "pdf": "application/pdf",
+    }
+    mime_type = mime_map.get(ext, "image/jpeg")
+
+    import base64 as _b64
+    import json as _json
+    import requests as _req
+
+    b64_data = _b64.b64encode(file_bytes).decode("ascii")
+    lista_str = ", ".join(lis_nazivi[:120])
+    prompt_txt = (
+        "Ti si precizan medicinski OCR asistent. Očitaj sve laboratorijske parametre i numeričke vrednosti "
+        "sa priloženog dokumenta/slike nalaza. Posebno obrati pažnju na decimale (npr. 1.025, 0.38, 6.4). "
+        f"Pokušaj da nazive uskladiš sa ovim LIS nazivima gde god je moguće: [{lista_str}]. "
+        "Odgovori ISKLJUČIVO validnim JSON objektom oblika:\n"
+        '{"tekst": "kratak očitan tekst nalaza", "parametri": {"NazivParametra": 12.34}}'
+    )
+
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {"text": prompt_txt},
+                    {"inline_data": {"mime_type": mime_type, "data": b64_data}},
+                ]
+            }
+        ],
+        "generationConfig": {
+            "temperature": 0.1,
+            "responseMimeType": "application/json",
+        },
+    }
+
+    for model_name in ("gemini-2.5-flash", "gemini-2.0-flash"):
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+            resp = _req.post(url, json=payload, timeout=35)
+            if resp.status_code != 200:
+                continue
+            data = resp.json()
+            cands = data.get("candidates") or []
+            if not cands:
+                continue
+            parts = ((cands[0].get("content") or {}).get("parts")) or []
+            raw_txt = "".join(str(p.get("text", "")) for p in parts if isinstance(p, dict)).strip()
+            if raw_txt.startswith("```"):
+                raw_txt = raw_txt.strip("`").replace("json", "", 1).strip()
+            parsed = _json.loads(raw_txt)
+            if isinstance(parsed, dict):
+                out_p = {}
+                for k_p, v_p in (parsed.get("parametri") or {}).items():
+                    try:
+                        fv = float(str(v_p).replace(",", ".").strip())
+                        if fv > 0:
+                            out_p[normalizuj_naziv_parametra(str(k_p))] = round(fv, 2)
+                    except Exception:
+                        pass
+                return {
+                    "tekst": str(parsed.get("tekst") or "").strip(),
+                    "parametri": out_p,
+                }
+        except Exception:
+            continue
+    return {"tekst": "", "parametri": {}}
+
+
 def _pripremi_tabelu_parametara_za_pdf(uneseni_params: dict, rezultat_dict: dict) -> list:
     redovi = []
     for p_naziv, p_val in (uneseni_params or {}).items():
@@ -1097,25 +1189,51 @@ with rezim_tabs[0]:
                 key="glavni_nalaz_upload",
             )
         with col_up2:
-            st.write("")
-            st.write("")
+            koristi_gemini_ocr = st.checkbox(
+                "✨ Koristi Gemini AI OCR za slike/PDF",
+                value=True,
+                help="Kada je podešen GEMINI_API_KEY u Secrets, Gemini vizuelno očitava sliku nalaza pre učitavanja u parametre.",
+                key="chk_koristi_gemini_ocr",
+            )
             pokreni_ocr = st.button("🔍 Očitaj parametre iz dokumenta", type="primary", use_container_width=True)
 
-        if uploaded_files and pokreni_ocr:
-            with st.spinner("Očitavam laboratorijski nalaz i usklađujem LIS nazive parametara..."):
+        potpis_uploada = ""
+        if uploaded_files:
+            potpis_uploada = "|".join(f"{uf.name}:{uf.size}" for uf in uploaded_files)
+        auto_okidac = bool(
+            uploaded_files
+            and koristi_gemini_ocr
+            and potpis_uploada
+            and st.session_state.get("poslednji_auto_ocr_potpis") != potpis_uploada
+        )
+
+        if uploaded_files and (pokreni_ocr or auto_okidac):
+            if auto_okidac:
+                st.session_state["poslednji_auto_ocr_potpis"] = potpis_uploada
+            with st.spinner("Gemini / OCR očitava dokument i usklađuje LIS nazive parametara..."):
                 svi_tekstovi = []
+                prepoznati = {}
+                lis_kljucevi = list(LIS_PARAMETRI_REF.keys()) if isinstance(LIS_PARAMETRI_REF, dict) else []
                 for uf in uploaded_files:
                     fb = uf.read()
-                    txt_deo = ekstraktuj_tekst_iz_fajla(fb, uf.name)
-                    if txt_deo:
-                        svi_tekstovi.append(f"--- {uf.name} ---\n{txt_deo}")
+                    gem_res = {"tekst": "", "parametri": {}}
+                    if koristi_gemini_ocr:
+                        gem_res = _gemini_ocr_iz_slike(fb, uf.name, lis_kljucevi)
+                    if gem_res.get("parametri"):
+                        prepoznati.update(gem_res["parametri"])
+                        if gem_res.get("tekst"):
+                            svi_tekstovi.append(f"--- {uf.name} (Gemini OCR) ---\n{gem_res['tekst']}")
+                    else:
+                        txt_deo = ekstraktuj_tekst_iz_fajla(fb, uf.name)
+                        if txt_deo:
+                            svi_tekstovi.append(f"--- {uf.name} ---\n{txt_deo}")
+                            sirovi_parsirani = parsiraj_parametre_iz_teksta(txt_deo)
+                            for k_raw, v_raw in sirovi_parsirani.items():
+                                kanon_k = normalizuj_naziv_parametra(k_raw)
+                                prepoznati[kanon_k] = round(float(v_raw), 2)
+
                 sirovi_tekst = "\n\n".join(svi_tekstovi)
                 st.session_state["ocr_sirovi_tekst"] = sirovi_tekst
-                sirovi_parsirani = parsiraj_parametre_iz_teksta(sirovi_tekst)
-                prepoznati = {}
-                for k_raw, v_raw in sirovi_parsirani.items():
-                    kanon_k = normalizuj_naziv_parametra(k_raw)
-                    prepoznati[kanon_k] = round(float(v_raw), 2)
 
                 st.session_state["ocr_vrednosti"].clear()
                 st.session_state["ocr_vrednosti"].update(prepoznati)
@@ -1126,9 +1244,9 @@ with rezim_tabs[0]:
                     st.session_state[f"param_{p_naziv}"] = round(float(p_val), 2)
 
                 if prepoznati:
-                    st.success(f"✅ Uspešno prepoznato i usklađeno **{len(prepoznati)}** parametara prema LIS nazivima!")
+                    st.success(f"✅ Uspešno prepoznato i učitano **{len(prepoznati)}** parametara prema LIS nazivima!")
                     st.rerun()
-                else:
+                elif pokreni_ocr:
                     st.warning("⚠️ Nije automatski prepoznat nijedan parametar. Proverite kvalitet slike ili unesite vrednosti ručno u Koraku 2.")
 
         if st.session_state["ocr_vrednosti"]:
