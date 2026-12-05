@@ -1221,6 +1221,184 @@ def _napravi_jelovnik_i_kupovinu(
     }
 
 
+# =========================================================================
+# INFORMATIVNE SMERNICE: DIJETETSKI SUPLEMENTI I GRUPE LEKOVA PO NALAZU/TEGOBAMA
+# (ISKLJUČIVO INFORMATIVNE PRIRODE — NE ZAMENJUJU LEKARSKI NI FARMACEUTSKI SAVET)
+# =========================================================================
+
+INFORMATIVNO_UPOZORENJE_SUPLEMENTI_LEKOVI = (
+    "INFORMATIVNA NAPOMENA: Navedeni dijetetski suplementi i grupe lekova su isključivo "
+    "informativne i edukativne prirode. Ne predstavljaju propisanu terapiju, recept, dijagnozu "
+    "niti zamenu za savet lekara ili farmaceuta. Svaki suplement ili lek (posebno kod hroničnih "
+    "stanja, trudnoće, dojenja ili postojeće terapije) zahteva prethodnu proveru interakcija i "
+    "doziranja sa stručnim licem."
+)
+
+BAZA_SUPLEMENTI_I_LEKOVI: Dict[str, Dict[str, Any]] = {
+    "krv_gvozdje": {
+        "oblast": "Krvna slika, hemoglobin i gvožđe (umor, bledilo, malaksalost)",
+        "suplementi": [
+            "Suplementacija gvožđem (npr. gvožđe-bisglicinat ili sulfat uz vitamin C) — isključivo kada se laboratorijski potvrdi manjak gvožđa/feritina, uz razmak od kafe, čaja, kalcijuma i antacida.",
+            "Vitamin C (askorbinska kiselina) — kao podrška apsorpciji ne-hem gvožđa iz ishrane/suplemenata.",
+            "Vitamini B kompleksa (posebno vitamin B12 i folna kiselina / folat) — u skladu sa nalazom eritrocitnih indeksa (MCV/MCH) i krvne slike."
+        ],
+        "grupe_lekova": [
+            "Preparati gvožđa i antianemijski lekovi — propisuje lekar na osnovu nalaza i uzroka anemije; ne uzimati 'na slepo' kod povišenog gvožđa ili upale bez procene.",
+            "Parenteralna terapija gvožđem ili B12 — isključivo u zdravstvenoj ustanovi po nalogu lekara kada oralna primena nije indikovana ili nije dovoljna."
+        ],
+        "napomena": "Višak gvožđa može biti štetan; pre uvođenja gvožđa preporučuje se provera gvožđa, TIBC/UIBC i feritina kod lekara."
+    },
+    "glukoza_metabolizam": {
+        "oblast": "Glukoza u krvi i metabolička ravnoteža (žeđ, pospanost nakon obroka)",
+        "suplementi": [
+            "Rastvorljiva dijetetska vlakna (npr. psilijum / beta-glukani) — kao podrška sporijem porastu glukoze posle obroka uz dovoljan unos vode.",
+            "Magnezijum i vitamin D (uz proveru statusa) — često se razmatraju u okviru metaboličke i nervno-mišićne podrške.",
+            "Alfa-lipoinska kiselina ili hrom/cimet ekstrakti — samo informativno kao dodatak ishrani uz oprez zbog mogućeg uticaja na nivo šećera."
+        ],
+        "grupe_lekova": [
+            "Oralni antidijabetici (npr. bigvanidi / metformin, sulfonilureje, SGLT2 inhibitori, DPP-4 inhibitori) — isključivo po preporuci i receptu lekara.",
+            "Insulinska terapija — strogo individualno doziranje pod lekarskim nadzorom."
+        ],
+        "napomena": "Kod osoba koje već koriste lekove za šećer ili insulin, suplementi i promene obroka mogu uticati na rizik od hipoglikemije."
+    },
+    "jetra_varenje": {
+        "oblast": "Jetra i varenje (AST, ALT, LDH, bilirubin, težina u stomaku, nadutost)",
+        "suplementi": [
+            "Ekstrakt semena sikavice (standardizovan na silimarin) — tradicionalno se koristi kao biljna podrška funkciji jetre.",
+            "Digestivni enzimi ili probiotici / sojevi korisnih bakterija — informativno kod nadutosti i digestivnog komfora, prema toleranciji.",
+            "Artičoka ili list nane/đumbira — kao blaga biljna podrška varenju (uz oprez kod žučnih tegoba i refluksa)."
+        ],
+        "grupe_lekova": [
+            "Hepatoprotektivni preparati i terapija osnovnog oboljenja jetre — isključivo uz procenu lekara/gastroenterologa.",
+            "Antacidi, inhibitori protonske pumpe (IPP) ili spazmolitici — koriste se ciljano prema simptomima i savetu lekara/farmaceuta."
+        ],
+        "napomena": "Kod povišenih jetrenih enzima izbegavati samoinicijativno uzimanje hepatotoksičnih supstanci i prekomernih doza lekova/suplemenata."
+    },
+    "bubreg_urin_elektroliti": {
+        "oblast": "Bubrezi, elektroliti i urinarni trakt (urea, kreatinin, natrijum, kalijum, urin)",
+        "suplementi": [
+            "Elektroliti (natrijum, kalijum, magnezijum) — isključivo ciljani unos kada postoji potvrđen deficit ili gubitak (npr. znojenje, povraćanje, dijareja); kod povišenog kalijuma ili bubrežne slabosti kalijum može biti rizičan.",
+            "Ekstrakt brusnice, D-manoza ili biljni urološki preparati — informativno za urinarni komfor uz dobru hidraciju, ne zamenjuju terapiju infekcije."
+        ],
+        "grupe_lekova": [
+            "Uroantiseptici i antibiotici za urinarne infekcije — isključivo po nalogu lekara (poželjno uz nalaz urina / urinokulturu).",
+            "Diuretici i lekovi za regulaciju krvnog pritiska / bubrežne zaštite — strogo po savetu lekara uz praćenje elektrolita i kreatinina."
+        ],
+        "napomena": "Kod povišenog kreatinina, uree, kalijuma ili proteina u urinu neophodna je lekarska procena pre uvođenja bilo kakvih dodataka."
+    },
+    "mokracna_kiselina_zglobovi": {
+        "oblast": "Mokraćna kiselina, zglobovi i lokomotorni komfor (bol/ukočenost zglobova)",
+        "suplementi": [
+            "Omega-3 masne kiseline (EPA/DHA) — informativno za protivupalnu podršku i zglobni komfor.",
+            "Vitamin D, magnezijum ili kolagen / glukozamin — samo kao dopuna ishrani i kretanju, uz realna očekivanja i proveru interakcija.",
+            "Ekstrakt višnje/trešnje — informativno se pominje u kontekstu metabolizma mokraćne kiseline."
+        ],
+        "grupe_lekova": [
+            "Analgetici i nesteroidni antiinflamatorni lekovi (NSAIL) — kratkotrajno i uz oprez (želudac, bubrezi, pritisak) uz savet lekara/farmaceuta.",
+            "Lekovi za snižavanje mokraćne kiseline (npr. inhibitori ksantin oksidaze ili urikozurici) — isključivo po receptu i protokolu lekara."
+        ],
+        "napomena": "Kod naglog, jakog bola i otoka zgloba potreban je pregled lekara radi tačne dijagnoze i bezbedne terapije."
+    },
+    "upala_imunitet_stres": {
+        "oblast": "Zapaljenski markeri (CRP, leukociti), imunitet, stres i san",
+        "suplementi": [
+            "Vitamin D3 i cink — česta nutritivna podrška imunološkom sistemu, uz oprez pri dugotrajnom uzimanju visokih doza cinka (može uticati na bakar).",
+            "Omega-3 masne kiseline — informativno za opštu protivupalnu ravnotežu.",
+            "Magnezijum, L-teanin, matičnjak, valerijana ili melatonin — informativno za večernje opuštanje i higijenu sna."
+        ],
+        "grupe_lekova": [
+            "Antipiretici i analgetici (npr. paracetamol) — samo simptomatski uz poštovanje maksimalnih dnevnih doza i savet farmaceuta/lekara.",
+            "Antibiotici i imunomodulatori — isključivo kada ih propiše lekar."
+        ],
+        "napomena": "Povišen CRP ili leukociti zahtevaju da lekar proceni uzrok upale ili infekcije pre početka bilo kakve terapije."
+    }
+}
+
+
+def _izracunaj_suplemente_i_lekove(
+    odstupanja: List[Dict[str, Any]],
+    simptomi_low: str,
+) -> Dict[str, Any]:
+    """
+    Vraća strukturisane informativne preporuke suplemenata i grupa lekova
+    povezane sa odstupanjima u nalazu i navedenim simptomima.
+    """
+    param_set = {o.get("parametar") for o in odstupanja}
+    aktivne_oblasti: List[str] = []
+
+    def _dodaj_obl(klj: str) -> None:
+        if klj in BAZA_SUPLEMENTI_I_LEKOVI and klj not in aktivne_oblasti:
+            aktivne_oblasti.append(klj)
+
+    if bool(param_set & {"Hemoglobin", "Eritrociti", "Hematokrit", "MCV", "MCH", "MCHC", "Gvozdje"}) or any(
+        w in simptomi_low for w in ["umor", "malaksal", "bled", "gvožđ", "anem", "vrtoglav", "zadihan", "koncentrac"]
+    ):
+        _dodaj_obl("krv_gvozdje")
+
+    if ("Glukoza" in param_set) or any(
+        w in simptomi_low for w in ["šećer", "glukoz", "žeđ", "pospanost"]
+    ):
+        _dodaj_obl("glukoza_metabolizam")
+
+    if bool(param_set & {"AST", "ALT", "LDH", "Bilirubin ukupni", "Ukupni proteini", "Albumin"}) or any(
+        w in simptomi_low for w in ["jetr", "žuč", "stomak", "varenj", "nadut", "mučnin", "rebren"]
+    ):
+        _dodaj_obl("jetra_varenje")
+
+    if bool(
+        param_set
+        & {
+            "Urea",
+            "Kreatinin",
+            "Natrijum",
+            "Kalijum",
+            "Hloridi",
+            "Urin pH",
+            "Specificna tezina urina",
+            "Proteini u urinu",
+            "Sediment Leukociti",
+            "Sediment Eritrociti",
+            "Kristali Ca oksalata",
+        }
+    ) or any(w in simptomi_low for w in ["bubreg", "urin", "mokren", "otok", "kristal", "grč"]):
+        _dodaj_obl("bubreg_urin_elektroliti")
+
+    if ("Mokracna kiselina" in param_set) or any(
+        w in simptomi_low for w in ["zglob", "leđ", "ukočen", "giht", "mokraćn"]
+    ):
+        _dodaj_obl("mokracna_kiselina_zglobovi")
+
+    if bool(
+        param_set
+        & {
+            "CRP",
+            "Leukociti",
+            "Neutrofili %",
+            "Limfociti %",
+            "Monociti %",
+            "Eozinofili %",
+            "Bazofili %",
+            "Neutrofili #",
+            "Limfociti #",
+            "Monociti #",
+            "Eozinofili #",
+            "Bazofili #",
+            "Trombociti",
+            "MPV",
+        }
+    ) or any(w in simptomi_low for w in ["prehlad", "imunit", "alerg", "stres", "san", "nervoz", "lupanje srca", "glavobolj"]):
+        _dodaj_obl("upala_imunitet_stres")
+
+    if not aktivne_oblasti:
+        _dodaj_obl("upala_imunitet_stres")
+
+    stavke = [BAZA_SUPLEMENTI_I_LEKOVI[k] for k in aktivne_oblasti]
+    return {
+        "upozorenje": INFORMATIVNO_UPOZORENJE_SUPLEMENTI_LEKOVI,
+        "oblasti": stavke,
+    }
+
+
 def analiziraj_nalaz(
     parametri: Optional[Dict[str, float]] = None,
     pol: str = "Muškarac",
@@ -1426,9 +1604,11 @@ def analiziraj_nalaz(
         ]
 
     jelovnik_7_dana = _napravi_jelovnik_i_kupovinu(odstupanja, simp_low)
+    suplementi_i_lekovi = _izracunaj_suplemente_i_lekove(odstupanja, simp_low)
     datum_kontrole = (datetime.now() + timedelta(days=30)).strftime("%d.%m.%Y.")
 
     return {
+        "suplementi_i_lekovi": suplementi_i_lekovi,
         "svi_rezultati": svi_rezultati,
         "odstupanja": odstupanja,
         "detaljna_tumacenja": detaljna_tumacenja,
@@ -1766,6 +1946,22 @@ def generisi_pdf_izvestaj(
                     indent=2.0,
                     bold_prefix="Kombinovana kura: ",
                 )
+
+        # 7b. Dijetetski suplementi i grupe lekova (isključivo informativno)
+        sup_lek = rezultat_analize.get("suplementi_i_lekovi")
+        if isinstance(sup_lek, dict) and sup_lek.get("oblasti"):
+            pdf.sekcija_naslov("7b. Dijetetski suplementi i grupe lekova (informativno)")
+            pdf.tekst_red(_ocisti(sup_lek.get("upozorenje")), size=8.5, indent=1.5, bold_prefix="VAŽNO: ")
+            pdf.ln(1)
+            for obl in sup_lek.get("oblasti", []):
+                pdf.tekst_red(_ocisti(obl.get("oblast")), size=8.9, indent=1.5, bold_prefix="▪ Oblast: ")
+                for s_item in (obl.get("suplementi") or []):
+                    pdf.tekst_red(_ocisti(s_item), size=8.5, indent=4.5, bold_prefix="- Suplement (informativno): ")
+                for l_item in (obl.get("grupe_lekova") or []):
+                    pdf.tekst_red(_ocisti(l_item), size=8.5, indent=4.5, bold_prefix="- Grupa lekova (informativno): ")
+                if obl.get("napomena"):
+                    pdf.tekst_red(_ocisti(obl.get("napomena")), size=8.4, indent=4.5, bold_prefix="Napomena: ")
+                pdf.ln(0.8)
 
         # 8. Uputstva za korisnika i napomena o bezbednoj primeni
         pdf.sekcija_naslov("8. Uputstva za korisnika i važne napomene")

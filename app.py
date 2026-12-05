@@ -491,6 +491,23 @@ with rezim_tabs[0]:
                     for db_item in rezultat["sqlite_dodaci"]:
                         st.markdown(f"- **{db_item['izvor']}:** {db_item['sadrzaj']}")
 
+            sup_lek_ui = rezultat.get("suplementi_i_lekovi")
+            if isinstance(sup_lek_ui, dict) and sup_lek_ui.get("oblasti"):
+                st.markdown("### 💊 Informativne smernice: dijetetski suplementi i grupe lekova")
+                st.warning(f"⚠️ **{sup_lek_ui.get('upozorenje', '')}**")
+                for obl_ui in sup_lek_ui["oblasti"]:
+                    with st.expander(f"📌 {obl_ui['oblast']}", expanded=False):
+                        if obl_ui.get("suplementi"):
+                            st.markdown("**Dijetetetski suplementi (informativno):**")
+                            for s_u in obl_ui["suplementi"]:
+                                st.markdown(f"- {s_u}")
+                        if obl_ui.get("grupe_lekova"):
+                            st.markdown("**Grupe lekova i terapijski pravci (informativno — uz nadzor lekara):**")
+                            for l_u in obl_ui["grupe_lekova"]:
+                                st.markdown(f"- {l_u}")
+                        if obl_ui.get("napomena"):
+                            st.caption(f"Napomena: {obl_ui['napomena']}")
+
             st.divider()
             pdf_bytes = generisi_pdf_izvestaj(
                 ime_pacijenta=ime_korisnika,
