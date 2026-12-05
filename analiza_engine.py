@@ -1136,13 +1136,88 @@ BAZA_RECEPATA_I_BILJA: Dict[str, Dict[str, Any]] = {
 }
 
 
+def _izracunaj_korelacione_uvide(
+    svi_rezultati: List[Dict[str, Any]],
+    odstupanja: List[Dict[str, Any]],
+    simptomi_low: str,
+) -> List[Dict[str, str]]:
+    """
+    Povezuje više parametara istovremeno sa simptomima korisnika ("velika slika")
+    kako bi istakao klinički smislene obrasce (informativno).
+    """
+    mapa_status = {}
+    for r in svi_rezultati:
+        p = r.get("parametar")
+        st_s = str(r.get("status", ""))
+        if "Ispod" in st_s or "(L)" in st_s:
+            mapa_status[p] = "L"
+        elif "Iznad" in st_s or "(H)" in st_s:
+            mapa_status[p] = "H"
+        else:
+            mapa_status[p] = "OK"
+
+    uvidi: List[Dict[str, str]] = []
+
+    krv_nisko = [p for p in ("Hemoglobin", "Eritrociti", "Hematokrit", "MCV", "MCH", "MCHC", "Gvozdje") if mapa_status.get(p) == "L"]
+    if len(krv_nisko) >= 2 or (len(krv_nisko) == 1 and any(w in simptomi_low for w in ["umor", "malaksal", "bled", "vrtoglav", "zadihan"])):
+        uvidi.append({
+            "obrazac": "Smanjen kapacitet prenosa kiseonika / mogući deficit gvožđa",
+            "parametri": ", ".join(krv_nisko),
+            "objasnjenje": "Istovremeno sniženje više parametara crvene krvne loze (posebno uz osećaj umora, bledila ili zadihanosti) tipično ukazuje na potrebu provere feritina, statusa gvožđa, vitamina B12 i folata kod lekara.",
+        })
+
+    dehid_visoko = [p for p in ("Hemoglobin", "Eritrociti", "Hematokrit", "Natrijum", "Urea", "Specificna tezina urina", "Ukupni proteini", "Albumin") if mapa_status.get(p) == "H"]
+    if len(dehid_visoko) >= 2:
+        uvidi.append({
+            "obrazac": "Znaci koncentrisanije krvi / manjeg unosa tečnosti",
+            "parametri": ", ".join(dehid_visoko),
+            "objasnjenje": "Povišenje više parametara povezanih sa gustinom krvi i koncentracijom urina često se viđa kod nedovoljne hidracije. Preporučuje se ravnomeran unos vode i kontrola nalaza.",
+        })
+
+    jetra_visoko = [p for p in ("AST", "ALT", "LDH", "Bilirubin ukupni") if mapa_status.get(p) == "H"]
+    if len(jetra_visoko) >= 2 or (len(jetra_visoko) == 1 and any(w in simptomi_low for w in ["jetr", "žuč", "stomak", "nadut", "mučnin", "rebren"])):
+        uvidi.append({
+            "obrazac": "Metaboličko i jetreno opterećenje",
+            "parametri": ", ".join(jetra_visoko),
+            "objasnjenje": "Povišene transaminaze ili bilirubin (naročito uz težinu posle obroka ili nadutost) upućuju na rasterećenje ishrane od pržene hrane i alkohola i konsultaciju sa lekarom.",
+        })
+
+    urin_bub = [p for p in ("Urea", "Kreatinin", "Mokracna kiselina", "Proteini u urinu", "Sediment Leukociti", "Sediment Eritrociti", "Kristali Ca oksalata") if mapa_status.get(p) == "H"]
+    if len(urin_bub) >= 2:
+        uvidi.append({
+            "obrazac": "Opterećenje urinarnog trakta / bubrežne ekskrecije",
+            "parametri": ", ".join(urin_bub),
+            "objasnjenje": "Više odstupanja u bubrežnim parametrima i sedimentu urina zahteva dobru hidraciju, proveru urinokulture/ultrazvuka po proceni lekara i praćenje elektrolita.",
+        })
+
+    upala_visoko = [p for p in ("CRP", "Leukociti", "Neutrofili %", "Neutrofili #", "Trombociti") if mapa_status.get(p) == "H"]
+    if len(upala_visoko) >= 2:
+        uvidi.append({
+            "obrazac": "Aktiviran zapaljenski ili infektivni odgovor",
+            "parametri": ", ".join(upala_visoko),
+            "objasnjenje": "Udruženo povišenje CRP-a i leukocita/neutrofila ukazuje na aktuelni zapaljenski proces u organizmu koji zahteva pregled lekara.",
+        })
+
+    alerg_visoko = [p for p in ("Eozinofili %", "Eozinofili #", "Bazofili %", "Bazofili #") if mapa_status.get(p) == "H"]
+    if alerg_visoko and (len(alerg_visoko) >= 2 or any(w in simptomi_low for w in ["alerg", "svrab", "kijan", "osip"])):
+        uvidi.append({
+            "obrazac": "Moguća alergijska ili hipersenzitivna reakcija",
+            "parametri": ", ".join(alerg_visoko),
+            "objasnjenje": "Povišeni eozinofili/bazofili uz simptome poput svraba, kijanja ili kožnih promena najčešće prate alergijske reakcije.",
+        })
+
+    return uvidi
+
+
 def _napravi_jelovnik_i_kupovinu(
     odstupanja: List[Dict[str, Any]],
     simptomi_low: str,
+    rezim_ishrane: str = "Standardni (mediteransko-domaći)",
 ) -> Dict[str, Any]:
     """
-    Kreia 7-dnevni jelovnik i strukturisan spisak za kupovinu prilagođen
-    odstupanjima u nalazu i simptomima korisnika.
+    Kreira 7-dnevni jelovnik i strukturisan spisak za kupovinu prilagođen
+    odstupanjima u nalazu, simptomima i izabranom režimu ishrane
+    (Standardni, Posni / biljni fokus, Jednostavni / ekonomični obroci).
     """
     param_set = {o.get("parametar") for o in odstupanja}
     ima_glukoza = ("Glukoza" in param_set) or any(w in simptomi_low for w in ["šećer", "glukoz", "žeđ", "pospanost"])
@@ -1150,7 +1225,43 @@ def _napravi_jelovnik_i_kupovinu(
     ima_krv_gvozdje = bool(param_set & {"Hemoglobin", "Eritrociti", "Hematokrit", "MCV", "MCH", "MCHC", "Gvozdje"}) or any(w in simptomi_low for w in ["malaksal", "umor", "bled", "gvožđ", "anem", "vrtoglav"])
     ima_urin_bubrezi = bool(param_set & {"Urea", "Kreatinin", "Natrijum", "Kalijum", "Mokracna kiselina", "Urin pH", "Specificna tezina urina", "Proteini u urinu", "Sediment Leukociti", "Sediment Eritrociti", "Kristali Ca oksalata"}) or any(w in simptomi_low for w in ["bubreg", "urin", "mokren", "otok", "kristal", "giht"])
 
-    if ima_glukoza:
+    rez_low = (rezim_ishrane or "").lower()
+    if "posni" in rez_low or "biljni" in rez_low:
+        dani = [
+            ["Dan 1", "Ovsena kaša na vodi sa mlevenim lanom, orasima i borovnicama", "Čorba od sočiva i šargarepe + zelena salata sa limunom i maslinovim uljem", "Potaž od tikvica i brokolija + integralni tost sa humusom"],
+            ["Dan 2", "Heljdina kaša sa semenkama bundeve, cimetom i rendanom jabukom", "Dinstani pasulj sa povrćem (bez zaprške) + sveža kupus salata", "Salata od leblebije, krastavca, paprike i peršuna"],
+            ["Dan 3", "Integralni hleb sa namazom od avokada/tahini paste i paradajzom", "Pečena skuša ili pastrmka (ako je riblji dan) ili rižoto sa pečurkama + salata", "Krem čorba od karfiola i celera + pečene semenke suncokreta"],
+            ["Dan 4", "Proso kuvano na vodi sa suvim šljivama/kajsijama i bademima", "Boranija sa šargarepom, belim lukom i mirođijom + integralni hleb", "Pečena bundeva ili tikvice sa maslinovim uljem i rukolom"],
+            ["Dan 5", "Ovsene pahuljice sa čia semenkama, biljnim napitkom i malinama", "Grilovana riba (oslić/losos) ili grašak sa povrćem + kupus salata", "Čorba od povrća sa heljdom i svežim peršunom"],
+            ["Dan 6", "Palenta sa maslinovim uljem i pečenim susamom + biljni čaj", "Dinstani kupus sa šargarepom i leblebijom + zelena salata", "Potaž od spanaća/blitve i krompira + integralni krekeri"],
+            ["Dan 7", "Integralni tost sa paštetom od crvenog pasulja i paprikom", "Riba iz rerne ili punjene paprike sa pirinčem i povrćem + salata", "Lagana povrtna čorba i šaka oraha/badema"],
+        ]
+        naslov = "7-dnevni jelovnik — Posni / biljni fokus (usklađen sa nalazom)"
+        kupovina = [
+            "Povrće: tikvice, brokoli, karfiol, kupus, šargarepa, spanać/blitva, krastavac, paprika, pečurke, zelena salata",
+            "Mahunarke i žitarice: sočivo, pasulj, leblebija, grašak, ovsene pahuljice, heljda, proso, integralni pirinač i hleb",
+            "Riba i biljni proteini (po izboru): skuša/pastrmka/oslić, humus, tahini",
+            "Voće i semenke: limun, jabuke, bobičasto voće, orasi, bademi, semenke bundeve, lan, čia, susam",
+            "Ulja i bilje: hladno ceđeno maslinovo ulje, cimet, peršun, mirođija, biljni čajevi",
+        ]
+    elif "ekonom" in rez_low or "jednostav" in rez_low:
+        dani = [
+            ["Dan 1", "Ovsene pahuljice kuvane na vodi/mleku sa rendanom jabukom i cimetom", "Kuvana piletina (batak/belo meso) sa šargarepom, krompirom i kupus salatom", "2 kuvana jajeta, mladi sir i parče integralnog hleba"],
+            ["Dan 2", "Kajgana od 2 jajeta sa mladim lukom/paprikom + hleb", "Čorba od pasulja bez zaprške + kupus salata sa uljem i limunom/sirćetom", "Jogurt ili kefir sa ovsenim pahuljicama"],
+            ["Dan 3", "Palenta (kukuruzni griz) sa mladim sirom i jogurtom", "Dinstana pileća džigerica ili belo meso sa pirinčem i sezonskom salatom", "Čorba od povrća (šargarepa, krompir, tikvica, celer)"],
+            ["Dan 4", "Integralni hleb sa mladim sirom i svežim krastavcem/paradajzom", "Sardina ili skuša iz rerne sa barenim krompirom i blitvom/kupusom", "Kajgana ili omlet sa sirom + zelena salata"],
+            ["Dan 5", "Ovsena kaša sa kašičicom semenki suncokreta/lana i jabukom", "Dinstani grašak ili boranija sa komadićima piletine + kupus salata", "Potaž od tikvica ili krompira sa kiselim mlekom"],
+            ["Dan 6", "Proja od kukuruznog brašna sa sirom i šoljom jogurta", "Kuvana junetina ili piletina iz supe sa povrćem i renom/salatom", "Integralni sendvič sa kuvanim jajetom i salatom"],
+            ["Dan 7", "Palačinke od integralnog/ovsenog brašna sa mladim sirom", "Pečena piletina sa povrćem iz rerne i mešanom salatom", "Lagana povrtna čorba i čaj od kamilice/nane"],
+        ]
+        naslov = "7-dnevni jelovnik — Jednostavni i ekonomični domaći obroci"
+        kupovina = [
+            "Povrće (sezonsko i pristupačno): kupus, šargarepa, krompir, tikvice, crni i beli luk, krastavac, paprika, sezonska salata",
+            "Proteini: jaja, piletina (celo pile ili file/bataci), sardina/skuša, mladi sir, jogurt/kiselo mleko, pasulj, grašak",
+            "Žitarice: ovsene pahuljice, kukuruzni griz (palenta), kukuruzno i integralno brašno, pirinač, integralni hleb",
+            "Voće i dodaci: jabuke, limun, semenke suncokreta i lana, cimet, peršun, domaći biljni čajevi",
+        ]
+    elif ima_glukoza:
         dani = [
             ["Dan 1", "Ovsena kaša (bez šećera) sa čia semenkama, cimetom i nekoliko borovnica", "Pečena piletina ili ćuretina, brokoli i karfiol na pari, maslinovo ulje", "Krem čorba od tikvica i mladog sira + zelena salata"],
             ["Dan 2", "Kajgana od 2 jajeta sa spanaćem i paradajzom + 1 kriška integralnog hleba", "Pečena skuša ili oslić, kupus salata sa limunom, mala porcija heljde", "Dinstana ćuretina sa boranijom i tikvicama"],
@@ -1161,20 +1272,32 @@ def _napravi_jelovnik_i_kupovinu(
             ["Dan 7", "Palačinke od heljdinog brašna i jajeta (bez šećera) sa malinama", "Riba ili posno meso po izboru, bogata mešana salata sa maslinovim uljem", "Čorba od povrća sa komadićima piletine i zelenim biljem"],
         ]
         naslov = "7-dnevni jelovnik (stabilna glikemija, vlakna i balansirani obroci)"
+        kupovina = [
+            "Povrće: tikvice, brokoli, karfiol, spanać, kupus, šargarepa, krastavac, paprika, zelena salata, rukola, pečurke",
+            "Proteini: piletina/ćuretina, riba (skuša/oslić/pastrmka/losos), jaja, mladi sir, grčki jogurt/kefir",
+            "Žitarice niskog GI i semenke: ovsene pahuljice/mekinje, heljda, integralni hleb, čia, mleveni lan, orasi, bademi",
+            "Voće i začini: zelene jabuke, borovnice/maline, limun, avokado, maslinovo ulje, cejlonski cimet",
+        ]
     elif ima_urin_bubrezi:
         dani = [
             ["Dan 1", "Ovsena kaša na vodi sa malo jabuke i semenki bundeve", "Kuvana piletina, tikvice, šargarepa i krastavac salata (malo soli)", "Potaž od krompira i tikvica (bez zaprške) + malo mladog sira"],
             ["Dan 2", "1 kuvano jaje, integralno pecivo i blagi biljni čaj/voda", "Pečena riba (oslić/pastrmka) sa kuvanim pirinčem i zelenom salatom", "Pirjana boranija sa malo maslinovog ulja i začinskog bilja"],
             ["Dan 3", "Pirinač ili kukuruzni griz (palenta) sa malo maslinovog ulja i jogurtom", "Dinstana ćuretina sa karfiolom i šargarepom", "Salata od krastavca, tikvica i malo sira + integralni hleb"],
             ["Dan 4", "Integralni hleb sa malo neslanog putera i svežim krastavcem/paprikom", "Kuvana teletina ili piletina sa povrćem i salatom", "Čorba od povrća sa prosom ili heljdom (umereno)"],
-            ["Dan 5", "Ovsene pahuljice sa kruškom ili jabukom i malo cimeta", "Pečeni oslić sa kuvanom tikvicom i blitvom (uz konsultaciju kod kristala)", "Lagani omlet sa povrćem + zelena salata"],
+            ["Dan 5", "Ovsene pahuljice sa kruškom ili jabukom i malo cimeta", "Pečeni oslić sa kuvanom tikvicom i kupus salatom", "Lagani omlet sa povrćem + zelena salata"],
             ["Dan 6", "Proja/kukuruzni hleb sa malo mladog sira i čaj/voda", "Dinstano belo meso sa tikvicama i šargarepom", "Krem čorba od bundeve/tikvica i krastavac salata"],
             ["Dan 7", "Kefir/jogurt sa malo ovsenih pahuljica i voćem", "Riba ili posno meso po izboru sa kuvanim povrćem i salatom", "Lagana večera: kuvano povrće i malo mladog sira"],
         ]
         naslov = "7-dnevni jelovnik (podrška hidraciji, urinarnom komforu i rasterećenju)"
+        kupovina = [
+            "Povrće: tikvice, krastavac, šargarepa, karfiol, boranija, bundeva, krompir, zelena salata, kupus",
+            "Proteini i mlečno: piletina/ćuretina, oslić/pastrmka, jaja, neslani mladi sir, kefir/jogurt",
+            "Žitarice: ovsene pahuljice, pirinač, proso, kukuruzni griz, integralni hleb",
+            "Voće i dodaci: jabuke, kruške, semenke bundeve, maslinovo ulje, biljni čajevi (brezin list, kukuruzna svila)",
+        ]
     elif ima_krv_gvozdje:
         dani = [
-            ["Dan 1", "Ovsena kaša sa semenkama bundeve, aronijom/bobičastim voćem i limunom", "Junetina ili teletina sa spanaćem/blitvom i salatom od sveže paprike (vitamin C)", "Potaž od sočiva i povrća + salata"],
+            ["Dan 1", "Ovsena kaša sa semenkama bundeve, bobičastim voćem i limunom", "Junetina ili teletina sa spanaćem/blitvom i salatom od sveže paprike (vitamin C)", "Potaž od sočiva i povrća + salata"],
             ["Dan 2", "2 jajeta sa paprikom i peršunom + integralni hleb", "Pečena džigerica ili piletina (umereno) uz kupus salatu sa limunom", "Dinstani pasulj ili leblebija sa povrćem i salatom"],
             ["Dan 3", "Kefir/jogurt sa ovsenim pahuljicama i malo suve šljive/kajsije", "Riba (skuša/losos/oslić) sa kuvanim povrćem i salatom od cvekle", "Čorba od povrća sa ćuretinom i zelenim lisnatim povrćem"],
             ["Dan 4", "Integralni tost sa pastom od leblebije (humus) i paprikom", "Dinstana junetina ili ćuretina sa brokolijem i salatom od rukole", "Krem čorba od tikvica i mladog sira"],
@@ -1183,6 +1306,12 @@ def _napravi_jelovnik_i_kupovinu(
             ["Dan 7", "Ovsena kaša sa cimetom, semenkama bundeve i voćem", "Dinstano meso po izboru sa mešanom salatom", "Lagana čorba od povrća i parče sira"],
         ]
         naslov = "7-dnevni jelovnik (fokus na gvožđe, vitamin C i oporavak krvne slike)"
+        kupovina = [
+            "Izvori gvožđa: junetina/teletina, piletina/ćuretina, džigerica (povremeno), sočivo, pasulj, leblebija, spanać, blitva, semenke bundeve",
+            "Izvori vitamina C: sveža paprika, limun, kupus, brokoli, kivi/citrusi, peršun, cvekla",
+            "Žitarice i mlečno: ovsene pahuljice, heljda, integralni hleb, jaja, mladi sir, kefir/jogurt",
+            "Bilje i ulja: maslinovo ulje, čaj od koprive i šipurka",
+        ]
     elif ima_jetra:
         dani = [
             ["Dan 1", "Ovsena kaša sa kuvanom jabukom i cimetom (bez šećera)", "Kuvana ili grilovana piletina, bareni brokoli i šargarepa, malo maslinovog ulja", "Lagani potaž od tikvica i zelenog povrća"],
@@ -1194,6 +1323,12 @@ def _napravi_jelovnik_i_kupovinu(
             ["Dan 7", "Ovsena kaša sa cimetom i jabukom", "Riba ili posno meso uz kuvano povrće i salatu", "Lagana večera: čorba od povrća"],
         ]
         naslov = "7-dnevni jelovnik (rasterećenje jetre i varenja — lagano i bez prženja)"
+        kupovina = [
+            "Povrće: tikvice, brokoli, karfiol, šargarepa, boranija, cvekla, kupus, krastavac, rukola",
+            "Lagani proteini: piletina/ćuretina, oslić/pastrmka, mladi nemasni sir, kefir/jogurt, jaja",
+            "Žitarice i voće: ovsene pahuljice, heljda, proso, pirinač, jabuke, limun",
+            "Ulja i bilje: hladno ceđeno maslinovo ulje, sikavica, maslačak, nana",
+        ]
     else:
         dani = [
             ["Dan 1", "Ovsena kaša sa semenkama i voćem", "Čorba od povrća, piletina ili riba, zelena salata", "Potaž od tikvica i mladog sira"],
@@ -1205,21 +1340,19 @@ def _napravi_jelovnik_i_kupovinu(
             ["Dan 7", "Jaja i integralni hleb sa svežim povrćem", "Riba ili meso po izboru sa bogatom salatom", "Lagana čorba od povrća i biljni čaj"],
         ]
         naslov = "7-dnevni jelovnik (uravnotežena mediteransko-domaća ishrana)"
-
-    kupovina = [
-        "Povrće: tikvice, brokoli, karfiol, spanać/blitva, kupus, šargarepa, krastavac, paprika, zelena salata, cvekla, beli i crni luk",
-        "Voće: limun, jabuke, bobičasto voće/borovnice, kruške ili citrusi (u skladu sa glikemijom)",
-        "Proteini i mlečno: piletina/ćuretina, riba (oslić/pastrmka/skuša), jaja, mladi sir, kefir ili grčki jogurt, pasulj/sočivo",
-        "Žitarice i semenke: ovsene pahuljice, heljda, integralni hleb/pirinač, semenke bundeve, lan, čia, orasi/bademi",
-        "Osnovno i bilje: hladno ceđeno maslinovo ulje, cimet, peršun, čajevi (kopriva, šipurak, nana, kamilica, brezin list)",
-    ]
+        kupovina = [
+            "Povrće: tikvice, brokoli, karfiol, spanać/blitva, kupus, šargarepa, krastavac, paprika, zelena salata, cvekla",
+            "Voće: limun, jabuke, bobičasto voće, kruške ili citrusi",
+            "Proteini i mlečno: piletina/ćuretina, riba, jaja, mladi sir, kefir/jogurt, pasulj/sočivo",
+            "Žitarice i semenke: ovsene pahuljice, heljda, integralni hleb/pirinač, semenke bundeve, lan, čia, orasi/bademi",
+            "Osnovno i bilje: maslinovo ulje, cimet, peršun, biljni čajevi (kopriva, šipurak, nana, kamilica, brezin list)",
+        ]
 
     return {
         "naslov": naslov,
         "dani": dani,
         "lista_kupovina": kupovina,
     }
-
 
 # =========================================================================
 # INFORMATIVNE SMERNICE: DIJETETSKI SUPLEMENTI I GRUPE LEKOVA PO NALAZU/TEGOBAMA
@@ -1603,11 +1736,14 @@ def analiziraj_nalaz(
             "Umerena upotreba biljnih čajeva (kopriva, šipurak, kamilica, nana, brezin list) može biti korisna dopuna zdravim životnim navikama uz uvažavanje individualne tolerancije.",
         ]
 
-    jelovnik_7_dana = _napravi_jelovnik_i_kupovinu(odstupanja, simp_low)
+    rezim_ishrane = str(kwargs.get("rezim_ishrane", "Standardni (mediteransko-domaći)"))
+    jelovnik_7_dana = _napravi_jelovnik_i_kupovinu(odstupanja, simp_low, rezim_ishrane=rezim_ishrane)
+    korelacije = _izracunaj_korelacione_uvide(svi_rezultati, odstupanja, simp_low)
     suplementi_i_lekovi = _izracunaj_suplemente_i_lekove(odstupanja, simp_low)
     datum_kontrole = (datetime.now() + timedelta(days=30)).strftime("%d.%m.%Y.")
 
     return {
+        "korelacije": korelacije,
         "suplementi_i_lekovi": suplementi_i_lekovi,
         "svi_rezultati": svi_rezultati,
         "odstupanja": odstupanja,
@@ -1824,6 +1960,27 @@ def generisi_pdf_izvestaj(
             pdf.ln(1)
             for u in upoz:
                 pdf.tekst_red(_ocisti(u), size=8.8, indent=3.0, bold_prefix="Upozorenje uz terapiju: ")
+
+        # 1b. Brzi "semafor" pregled i korelacioni uvidi ("velika slika")
+        svi_r_pdf = rezultat_analize.get("svi_rezultati") or []
+        odst_r_pdf = rezultat_analize.get("odstupanja") or []
+        ured_r_pdf = len(svi_r_pdf) - len(odst_r_pdf)
+        pdf.sekcija_naslov("1b. Brzi semafor pregled i ključni obrasci")
+        pdf.tekst_red(
+            f"[ZELENO / UREDNO]: {ured_r_pdf} parametara  |  [CRVENO / VAN OPSEGA]: {len(odst_r_pdf)} parametara  |  [UKUPNO]: {len(svi_r_pdf)}",
+            size=9.0,
+            indent=1.5,
+            bold_prefix="Status nalaza: ",
+        )
+        kor_pdf = rezultat_analize.get("korelacije") or []
+        if kor_pdf:
+            for k_item in kor_pdf:
+                pdf.tekst_red(
+                    f"{_ocisti(k_item.get('obrazac'))} ({_ocisti(k_item.get('parametri'))}) — {_ocisti(k_item.get('objasnjenje'))}",
+                    size=8.6,
+                    indent=2.5,
+                    bold_prefix="• Povezani obrazac: ",
+                )
 
         # 2. Sažetak i zaključak analize
         pdf.sekcija_naslov("2. Sažetak i zaključak analize")

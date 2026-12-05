@@ -1,3 +1,4 @@
+from datetime import datetime
 import os
 import streamlit as st
 import pandas as pd
@@ -109,6 +110,8 @@ if "ocr_sirovi_tekst" not in st.session_state:
     st.session_state["ocr_sirovi_tekst"] = ""
 if "pristup_otkljucan" not in st.session_state:
     st.session_state["pristup_otkljucan"] = False
+if "istorija_analiza" not in st.session_state:
+    st.session_state["istorija_analiza"] = []
 
 
 def stilizuj_red_odstupanja(row):
@@ -158,10 +161,37 @@ with st.sidebar:
     )
 
     st.divider()
+    if st.button("🧪 Učitaj probni nalaz (brzi demo test)", use_container_width=True):
+        demo_podaci = {
+            "Leukociti": 8.4,
+            "Eritrociti": 3.95,
+            "Hemoglobin": 114.0,
+            "Hematokrit": 0.35,
+            "MCV": 78.5,
+            "Trombociti": 265.0,
+            "Glukoza": 6.4,
+            "AST": 38.0,
+            "ALT": 56.0,
+            "Urea": 6.2,
+            "Kreatinin": 88.0,
+            "Mokracna kiselina": 435.0,
+            "CRP": 8.5,
+            "Specificna tezina urina": 1.028,
+        }
+        st.session_state["ocr_vrednosti"] = dict(demo_podaci)
+        st.session_state["ocr_sirovi_tekst"] = "DEMO NALAZ: KKS (Hb 114 L, Er 3.95 L, MCV 78.5 L), Glukoza 6.4 H, ALT 56 H, Mokraćna kiselina 435 H, CRP 8.5 H."
+        for key in list(st.session_state.keys()):
+            if key.startswith("param_"):
+                del st.session_state[key]
+        for k_d, v_d in demo_podaci.items():
+            st.session_state[f"param_{k_d}"] = float(v_d)
+        st.rerun()
+
     if st.button("🗑️ Resetuj sve unete vrednosti", use_container_width=True):
         st.session_state["ocr_vrednosti"] = {}
         st.session_state["ocr_sirovi_tekst"] = ""
         st.session_state["pristup_otkljucan"] = False
+        st.session_state["istorija_analiza"] = []
         for key in list(st.session_state.keys()):
             if key.startswith("param_"):
                 del st.session_state[key]
@@ -228,19 +258,39 @@ with rezim_tabs[0]:
                     st.warning("⚠️ Nije automatski prepoznat nijedan parametar. Proverite kvalitet slike ili unesite vrednosti ručno u Koraku 2.")
 
         if st.session_state["ocr_vrednosti"]:
-            st.markdown("#### 📋 Prepoznati parametri iz dokumenta (LIS)")
+            st.markdown("#### 📋 Prepoznati parametri iz dokumenta (LIS) — provera i brza korekcija")
+            st.caption("Ako je OCR pogrešno pročitao decimalu (npr. 103 umesto 1.03), izmenite vrednost direktno u koloni **Očitana vrednost** i kliknite **Primeni korekcije**.")
             ocr_rows = []
             for p_k, p_v in st.session_state["ocr_vrednosti"].items():
                 info_p = dohvati_lis_opseg(p_k)
                 ocr_rows.append({
                     "Parametar": p_k,
-                    "Očitana vrednost": p_v,
+                    "Očitana vrednost": float(p_v),
                     "Referentni opseg": formatiraj_ref_tekst(p_k).replace("Ref: ", ""),
                     "Jedinica": info_p[2] if info_p else "",
                     "Status": oceni_lis_vrednost(p_k, p_v),
                 })
             df_ocr = pd.DataFrame(ocr_rows)
-            st.dataframe(df_ocr.style.apply(stilizuj_red_odstupanja, axis=1), use_container_width=True, hide_index=True)
+            edited_ocr = st.data_editor(
+                df_ocr,
+                use_container_width=True,
+                hide_index=True,
+                disabled=["Parametar", "Referentni opseg", "Jedinica", "Status"],
+                key="editor_ocr_stavki",
+            )
+            if st.button("✅ Primeni korekcije iz tabele u polja za analizu", key="btn_primeni_ocr_korekcije"):
+                nove_ocr = {}
+                for _, row_e in edited_ocr.iterrows():
+                    p_ime = str(row_e["Parametar"])
+                    nova_v = float(row_e["Očitana vrednost"])
+                    if nova_v > 0:
+                        nove_ocr[p_ime] = nova_v
+                        st.session_state[f"param_{p_ime}"] = nova_v
+                    else:
+                        st.session_state[f"param_{p_ime}"] = 0.0
+                st.session_state["ocr_vrednosti"] = nove_ocr
+                st.success("Korekcije su primenjene na polja u Koraku 2!")
+                st.rerun()
 
         if st.session_state["ocr_sirovi_tekst"]:
             with st.expander("Prikaži očitan sirovi tekst sa nalaza"):
@@ -330,6 +380,16 @@ with rezim_tabs[0]:
         if st.session_state["pristup_otkljucan"]:
             st.info("🔓 Pristup je aktivan za ovu sesiju.")
 
+    rezim_ishrane_izbor = st.selectbox(
+        "🥗 Željeni režim za 7-dnevni jelovnik i kupovinu:",
+        [
+            "Standardni (mediteransko-domaći)",
+            "Posni / biljni fokus",
+            "Jednostavni / ekonomični obroci",
+        ],
+        key="rezim_ishrane_izbor",
+    )
+
     col_btn1, col_btn2, col_btn3 = st.columns([1, 2, 1])
     with col_btn2:
         analiziraj_btn = st.button("🚀 POKRENI KOMPLETNU ANALIZU ZDRAVLJA", type="primary", use_container_width=True)
@@ -348,7 +408,13 @@ with rezim_tabs[0]:
                     simptomi=simptomi,
                     visina_cm=float(visina_cm),
                     tezina_kg=float(tezina_kg),
+                    rezim_ishrane=rezim_ishrane_izbor,
                 )
+                st.session_state["istorija_analiza"].append({
+                    "vreme": datetime.now().strftime("%d.%m.%Y %H:%M"),
+                    "parametri": dict(uneseni_parametri),
+                    "odstupanja_broj": len(rezultat["odstupanja"]),
+                })
 
             st.success(
                 f"Analiza završena! Obrađeno **{len(rezultat['svi_rezultati'])}** parametara, "
@@ -385,6 +451,11 @@ with rezim_tabs[0]:
 
             st.markdown('<div class="metric-card">', unsafe_allow_html=True)
             st.markdown(rezultat["ai_tumacenje"])
+
+            if rezultat.get("korelacije"):
+                st.markdown("### 🧩 Povezani korelacioni uvidi („velika slika“)")
+                for kor in rezultat["korelacije"]:
+                    st.info(f"**{kor['obrazac']}** *(Parametri: {kor['parametri']})* — {kor['objasnjenje']}")
             st.markdown('</div>', unsafe_allow_html=True)
 
             if rezultat.get("detaljna_tumacenja"):
@@ -529,6 +600,21 @@ with rezim_tabs[0]:
                 use_container_width=True,
             )
 
+            if len(st.session_state.get("istorija_analiza", [])) >= 2:
+                with st.expander("📈 Istorija analiza u ovoj sesiji i trend parametara", expanded=False):
+                    ist_lista = st.session_state["istorija_analiza"]
+                    svi_klj_ist = sorted({k for z in ist_lista for k in z["parametri"].keys()})
+                    if svi_klj_ist:
+                        izabrani_trend_p = st.selectbox("Izaberite parametar za prikaz trenda:", svi_klj_ist, key="trend_param_sel")
+                        trend_podaci = [
+                            {"Merenje": f"#{idx_i+1} ({z['vreme']})", izabrani_trend_p: z["parametri"].get(izabrani_trend_p)}
+                            for idx_i, z in enumerate(ist_lista)
+                            if izabrani_trend_p in z["parametri"]
+                        ]
+                        if len(trend_podaci) >= 2:
+                            df_tr = pd.DataFrame(trend_podaci).set_index("Merenje")
+                            st.line_chart(df_tr)
+
 # =========================================================
 # REŽIM 2: UPOREDNI PRIKAZ STAROG I NOVOG NALAZA
 # =========================================================
@@ -576,6 +662,12 @@ with rezim_tabs[2]:
     st.markdown("#### 📋 Spisak analiza koje treba tražiti u laboratoriji:")
     for an in info_s["analize"]:
         st.markdown(f"- ✅ **{an}**")
+
+    if any(w in odabrani_simptom.lower() for w in ["zglob", "leđ", "kičm", "ukočen", "grč"]):
+        st.info(
+            "🦴 **Povezana preporuka za pokret i vežbe:** Za ovu tegobu dostupan je ciljani program vežbi sa ilustracijama "
+            "u tabu **🦴 4. Plan vežbi (lokomotorni aparat)** (npr. *Kukovi, kolena i opšta pokretljivost zglobova* ili *Diskus hernija / lumbalni deo leđa*)."
+        )
 
     prod_match = next((p for p in SMBK_KATALOG if p["id"] == info_s["proizvod_id"]), SMBK_KATALOG[0])
     st.markdown("#### 🌿 Preporučena prirodna podrška iz Bašte prirode:")
