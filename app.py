@@ -253,9 +253,9 @@ def _dohvati_admin_lozinku() -> str:
 
 def _gemini_ocr_iz_slike(file_bytes: bytes, filename: str, lis_nazivi: list) -> dict:
     """
-    Poziva Gemini Vision REST API (preko st.secrets["GEMINI_API_KEY"]) radi OCR očitanja
-    slike/PDF nalaza i vraća {"tekst": "...", "parametri": {...}}.
-    Ako nema API ključa ili dođe do greške, vraća prazan rezultat da bi se koristio lokalni OCR.
+    Poziva Gemini Vision REST API radi kompletnog i preciznog OCR očitanja
+    svih redova laboratorijskog nalaza (hematologija, biohemija, urin itd.) i vraća
+    {"tekst": "...", "parametri": {...}}.
     """
     api_key = ""
     try:
@@ -285,13 +285,17 @@ def _gemini_ocr_iz_slike(file_bytes: bytes, filename: str, lis_nazivi: list) -> 
     import requests as _req
 
     b64_data = _b64.b64encode(file_bytes).decode("ascii")
-    lista_str = ", ".join(lis_nazivi[:120])
+    lista_str = ", ".join(str(x) for x in (lis_nazivi or []))
     prompt_txt = (
-        "Ti si precizan medicinski OCR asistent. Očitaj sve laboratorijske parametre i numeričke vrednosti "
-        "sa priloženog dokumenta/slike nalaza. Posebno obrati pažnju na decimale (npr. 1.025, 0.38, 6.4). "
-        f"Pokušaj da nazive uskladiš sa ovim LIS nazivima gde god je moguće: [{lista_str}]. "
+        "Ti si vrhunski medicinski OCR i laboratorijski asistent. Pažljivo pregledaj ceo dokument/sliku "
+        "od vrha do dna i očitaj SVE laboratorijske parametre i njihove tačne numeričke vrednosti "
+        "(kolona Rezultat / Vrednost, ignoriši referentne opsege i oznake L/H/niske/visoke osim kao pomoć pri čitanju decimale). "
+        "Ne preskači nijedan redak iz hematologije, biohemije, koagulacije, hormona, elektrolita ili urina! "
+        "Posebno pazi na decimale (npr. 9.5, 67.2, 6.37, 0.060, 3.81, 115, 0.36, 94.1, 3.7, 135, 18.6) i razlikuj % od # (apsolutni broj). "
+        f"Kada je moguće, koristi tačne nazive iz ovog LIS spiska: [{lista_str}]. "
+        "Takođe u polje 'tekst' prepiši sve očitane stavke red po red (Parametar: Vrednost). "
         "Odgovori ISKLJUČIVO validnim JSON objektom oblika:\n"
-        '{"tekst": "kratak očitan tekst nalaza", "parametri": {"NazivParametra": 12.34}}'
+        '{"tekst": "Parametar 1: 9.5\nParametar 2: 115", "parametri": {"NazivParametra": 12.34}}'
     )
 
     payload = {
@@ -304,15 +308,16 @@ def _gemini_ocr_iz_slike(file_bytes: bytes, filename: str, lis_nazivi: list) -> 
             }
         ],
         "generationConfig": {
-            "temperature": 0.1,
+            "temperature": 0.0,
             "responseMimeType": "application/json",
+            "maxOutputTokens": 4096,
         },
     }
 
     for model_name in ("gemini-2.5-flash", "gemini-2.0-flash"):
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
-            resp = _req.post(url, json=payload, timeout=35)
+            resp = _req.post(url, json=payload, timeout=45)
             if resp.status_code != 200:
                 continue
             data = resp.json()
@@ -330,13 +335,16 @@ def _gemini_ocr_iz_slike(file_bytes: bytes, filename: str, lis_nazivi: list) -> 
                     try:
                         fv = float(str(v_p).replace(",", ".").strip())
                         if fv > 0:
-                            out_p[normalizuj_naziv_parametra(str(k_p))] = round(fv, 2)
+                            kanon_naziv = normalizuj_naziv_parametra(str(k_p))
+                            # Čuvamo 3 decimale ako je vrednost mala (npr. 0.060), inače 2 decimale
+                            out_p[kanon_naziv] = round(fv, 3) if fv < 0.1 else round(fv, 2)
                     except Exception:
                         pass
-                return {
-                    "tekst": str(parsed.get("tekst") or "").strip(),
-                    "parametri": out_p,
-                }
+                if out_p:
+                    return {
+                        "tekst": str(parsed.get("tekst") or "").strip(),
+                        "parametri": out_p,
+                    }
         except Exception:
             continue
     return {"tekst": "", "parametri": {}}
@@ -1230,7 +1238,7 @@ with rezim_tabs[0]:
                             sirovi_parsirani = parsiraj_parametre_iz_teksta(txt_deo)
                             for k_raw, v_raw in sirovi_parsirani.items():
                                 kanon_k = normalizuj_naziv_parametra(k_raw)
-                                prepoznati[kanon_k] = round(float(v_raw), 2)
+                                prepoznati[kanon_k] = float(v_raw)
 
                 sirovi_tekst = "\n\n".join(svi_tekstovi)
                 st.session_state["ocr_sirovi_tekst"] = sirovi_tekst
@@ -1241,7 +1249,7 @@ with rezim_tabs[0]:
                     if k_state.startswith("param_"):
                         del st.session_state[k_state]
                 for p_naziv, p_val in prepoznati.items():
-                    st.session_state[f"param_{p_naziv}"] = round(float(p_val), 2)
+                    st.session_state[f"param_{p_naziv}"] = float(p_val)
 
                 if prepoznati:
                     st.success(f"✅ Uspešno prepoznato i učitano **{len(prepoznati)}** parametara prema LIS nazivima!")
