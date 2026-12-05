@@ -64,7 +64,6 @@ def ucitaj_bazu_naloga() -> Dict[str, Any]:
                         baza["zahtevi_uplata"] = ucitano.get("zahtevi_uplata", [])
             except Exception:
                 pass
-        # Osiguraj podrazumevani status pristupa kod postojećih zapisa
         for em, nal in baza["nalozi"].items():
             if "status_pristupa" not in nal:
                 nal["status_pristupa"] = "approved"
@@ -252,7 +251,7 @@ def status_pristupa_naloga(nalog: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
-def dodeli_paket_nalogu(email: str, paket_kljuc: str) -> Tuple[bool, str]:
+def dodeli_paket_nalogu(email: str, paket_kljuc: str, napomena: Optional[str] = None) -> Tuple[bool, str]:
     if paket_kljuc not in PAKETI_PRO:
         return False, "Nepoznat paket."
     baza = ucitaj_bazu_naloga()
@@ -265,6 +264,8 @@ def dodeli_paket_nalogu(email: str, paket_kljuc: str) -> Tuple[bool, str]:
     nalog["status_pristupa"] = "approved"
     if not nalog.get("odobren_datum"):
         nalog["odobren_datum"] = sada.isoformat()
+    if napomena is not None and napomena.strip():
+        nalog["napomena"] = napomena.strip()
 
     if paket["tip"] == "kredit":
         nalog["krediti"] = int(nalog.get("krediti", 0) or 0) + int(paket["krediti"])
@@ -339,6 +340,50 @@ def zabelezi_zahtev_za_uplatu(email: str, paket_kljuc: str, poziv_na_broj: str =
     baza["zahtevi_uplata"].append(zahtev)
     sacuvaj_bazu_naloga(baza)
     return True, f"Prijavljena uplata za '{paket['naziv']}' ({paket['cena_rsd']} RSD). Šifra zahteva: {zahtev['id']}."
+
+
+def odobri_zahtev_za_uplatu(zahtev_id: str, napomena: str = "") -> Tuple[bool, str]:
+    baza = ucitaj_bazu_naloga()
+    zahtevi = baza.get("zahtevi_uplata", [])
+    zahtev = next((z for z in zahtevi if z.get("id") == zahtev_id), None)
+    if not zahtev:
+        return False, "Zahtev za uplatu nije pronađen."
+
+    email_c = (zahtev.get("email") or "").strip().lower()
+    paket_kljuc = zahtev.get("paket_kljuc", "")
+
+    if paket_kljuc in PAKETI_PRO:
+        ok, msg = dodeli_paket_nalogu(email_c, paket_kljuc, napomena=napomena or None)
+        if not ok:
+            return False, msg
+    else:
+        ok, msg = promeni_status_pristupa_korisnika(email_c, "approved", napomena=napomena or None)
+        if not ok:
+            return False, msg
+
+    zahtev["status"] = "odobreno"
+    zahtev["obradjeno_vreme"] = _sada().strftime("%d.%m.%Y. %H:%M")
+    if napomena.strip():
+        zahtev["napomena"] = napomena.strip()
+
+    sacuvaj_bazu_naloga(baza)
+    return True, f"Odobrena uplata {zahtev_id} i aktiviran nalog {email_c}."
+
+
+def odbij_zahtev_za_uplatu(zahtev_id: str, napomena: str = "") -> Tuple[bool, str]:
+    baza = ucitaj_bazu_naloga()
+    zahtevi = baza.get("zahtevi_uplata", [])
+    zahtev = next((z for z in zahtevi if z.get("id") == zahtev_id), None)
+    if not zahtev:
+        return False, "Zahtev za uplatu nije pronađen."
+
+    zahtev["status"] = "odbijeno"
+    zahtev["obradjeno_vreme"] = _sada().strftime("%d.%m.%Y. %H:%M")
+    if napomena.strip():
+        zahtev["napomena"] = napomena.strip()
+
+    sacuvaj_bazu_naloga(baza)
+    return True, f"Zahtev {zahtev_id} je označen kao odbijen."
 
 
 def potrosi_jedan_pristup_za_analizu(email: str) -> Tuple[bool, str]:

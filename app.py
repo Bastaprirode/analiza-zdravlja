@@ -52,6 +52,8 @@ try:
         dodeli_prilagodjeni_pristup,
         promeni_status_pristupa_korisnika,
         obrisi_nalog_korisnika,
+        odobri_zahtev_za_uplatu,
+        odbij_zahtev_za_uplatu,
     )
 except Exception:
     PAKETI_PRO = {
@@ -89,7 +91,7 @@ except Exception:
     def kreiraj_nalog_ustanove(**_kwargs):
         return False, "Modul pro_nalozi nije dostupan."
 
-    def dodeli_paket_nalogu(_email: str, _paket: str):
+    def dodeli_paket_nalogu(_email: str, _paket: str, napomena: str = ""):
         return False, "Modul pro_nalozi nije dostupan."
 
     def dodeli_prilagodjeni_pristup(**_kwargs):
@@ -99,6 +101,12 @@ except Exception:
         return False, "Modul pro_nalozi nije dostupan."
 
     def obrisi_nalog_korisnika(_email: str):
+        return False, "Modul pro_nalozi nije dostupan."
+
+    def odobri_zahtev_za_uplatu(_zahtev_id: str, napomena: str = ""):
+        return False, "Modul pro_nalozi nije dostupan."
+
+    def odbij_zahtev_za_uplatu(_zahtev_id: str, napomena: str = ""):
         return False, "Modul pro_nalozi nije dostupan."
 
 
@@ -346,8 +354,11 @@ with rezim_tabs[0]:
                     fb = uf.read()
                     txt_deo = ekstraktuj_tekst_iz_fajla(fb, uf.name)
                     if txt_deo:
-                        svi_tekstovi.append(f"--- {uf.name} ---\n{txt_deo}")
-                sirovi_tekst = "\n\n".join(svi_tekstovi)
+                        svi_tekstovi.append(f"--- {uf.name} ---
+{txt_deo}")
+                sirovi_tekst = "
+
+".join(svi_tekstovi)
                 st.session_state["ocr_sirovi_tekst"] = sirovi_tekst
                 sirovi_parsirani = parsiraj_parametre_iz_teksta(sirovi_tekst)
                 prepoznati = {}
@@ -876,8 +887,10 @@ with rezim_tabs[4]:
                 st.rerun()
 
         baza = ucitaj_bazu_naloga() or {"nalozi": {}, "zahtevi_uplata": []}
-        svi_nalozi = list(baza.get("nalozi", {}).values())
-        zahtevi_uplata = baza.get("zahtevi_uplata", [])
+        baza.setdefault("nalozi", {})
+        baza.setdefault("zahtevi_uplata", [])
+        svi_nalozi = list(baza["nalozi"].values())
+        zahtevi_uplata = baza["zahtevi_uplata"]
 
         uk_kor = len(svi_nalozi)
         na_cek = sum(1 for n in svi_nalozi if n.get("status_pristupa") == "pending")
@@ -896,25 +909,29 @@ with rezim_tabs[4]:
             st.markdown("#### 💳 Zahtevi za aktivaciju paketa (uplate na čekanju)")
             for idx_z, z in enumerate(zahtevi_uplata):
                 if z.get("status") == "na_cekanju":
+                    zid = z.get("id", f"z_{idx_z}")
                     zc1, zc2, zc3 = st.columns([3.2, 1, 1])
                     with zc1:
                         st.markdown(
-                            f"**`{z.get('id')}`** | **{z.get('naziv_ustanove')}** (`{z.get('email')}`) — "
+                            f"**`{zid}`** | **{z.get('naziv_ustanove')}** (`{z.get('email')}`) — "
                             f"**{z.get('paket_naziv')}** ({z.get('iznos_rsd')} RSD) | Poziv: `{z.get('poziv_na_broj') or '-'}` | {z.get('vreme')}"
                         )
                     with zc2:
-                        if st.button("✅ Odobri uplatu", key=f"adm_odobri_upl_{idx_z}", type="primary", use_container_width=True):
-                            ok_d, msg_d = dodeli_paket_nalogu(z["email"], z["paket_kljuc"])
-                            z["status"] = "odobreno" if ok_d else "greska"
-                            sacuvaj_bazu_naloga(baza)
-                            st.success(msg_d)
-                            st.rerun()
+                        if st.button("✅ Odobri uplatu", key=f"adm_odobri_upl_{zid}", type="primary", use_container_width=True):
+                            ok_d, msg_d = odobri_zahtev_za_uplatu(zid)
+                            if ok_d:
+                                st.success(msg_d)
+                                st.rerun()
+                            else:
+                                st.error(msg_d)
                     with zc3:
-                        if st.button("❌ Odbij", key=f"adm_odbij_upl_{idx_z}", use_container_width=True):
-                            z["status"] = "odbijeno"
-                            sacuvaj_bazu_naloga(baza)
-                            st.warning("Zahtev je odbijen.")
-                            st.rerun()
+                        if st.button("❌ Odbij", key=f"adm_odbij_upl_{zid}", use_container_width=True):
+                            ok_o, msg_o = odbij_zahtev_za_uplatu(zid)
+                            if ok_o:
+                                st.warning(msg_o)
+                                st.rerun()
+                            else:
+                                st.error(msg_o)
             st.divider()
 
         with st.expander("➕ Dodaj novog korisnika / ustanovu ručno", expanded=False):
@@ -985,6 +1002,7 @@ with rezim_tabs[4]:
                     "E-mail": n.get("email", ""),
                     "Telefon": n.get("telefon", ""),
                     "Status odobrenja": n.get("status_pristupa", "pending"),
+                    "Aktivan za analize": "DA" if st_info_n.get("aktivan") else "NE",
                     "Paket": n.get("paket_naziv", "-"),
                     "Krediti": int(n.get("krediti", 0) or 0),
                     "Pretplata do": st_info_n.get("pretplata_do_str", "-"),
@@ -1022,8 +1040,7 @@ with rezim_tabs[4]:
                 with bc1:
                     if st.button("✅ Odobri i aktiviraj", type="primary", use_container_width=True, key="btn_adm_u_odobri"):
                         if brzi_paket != "none":
-                            ok_u, msg_u = dodeli_paket_nalogu(izabrani_email, brzi_paket)
-                            promeni_status_pristupa_korisnika(izabrani_email, "approved", napomena=u_napomena)
+                            ok_u, msg_u = dodeli_paket_nalogu(izabrani_email, brzi_paket, napomena=u_napomena)
                         else:
                             ok_u, msg_u = dodeli_prilagodjeni_pristup(
                                 email=izabrani_email,
@@ -1037,17 +1054,17 @@ with rezim_tabs[4]:
                 with bc2:
                     if st.button("⏳ Stavi na čekanje", use_container_width=True, key="btn_adm_u_pending"):
                         ok_u, msg_u = promeni_status_pristupa_korisnika(izabrani_email, "pending", napomena=u_napomena)
-                        st.info(msg_u)
+                        st.info(msg_u) if ok_u else st.error(msg_u)
                         st.rerun()
                 with bc3:
                     if st.button("⛔ Blokiraj pristup", use_container_width=True, key="btn_adm_u_block"):
                         ok_u, msg_u = promeni_status_pristupa_korisnika(izabrani_email, "blocked", napomena=u_napomena)
-                        st.warning(msg_u)
+                        st.warning(msg_u) if ok_u else st.error(msg_u)
                         st.rerun()
                 with bc4:
                     if st.button("🗑️ Obriši korisnika", use_container_width=True, key="btn_adm_u_del"):
                         ok_u, msg_u = obrisi_nalog_korisnika(izabrani_email)
-                        st.warning(msg_u)
+                        st.warning(msg_u) if ok_u else st.error(msg_u)
                         st.rerun()
 
 # ---------------------------------------------------------
