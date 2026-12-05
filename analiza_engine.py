@@ -1805,12 +1805,25 @@ def generisi_pdf_izvestaj(
     visina_cm: Optional[float] = None,
     tezina_kg: Optional[float] = None,
     kvalitativni_urin: Optional[Dict[str, str]] = None,
+    podaci_ustanove: Optional[Dict[str, Any]] = None,
+    napomena_lekara: str = "",
 ) -> bytes:
     """
     Generiše uredan, višestranični i pregledno strukturisan PDF izveštaj u fpdf2
-    sa punom podrškom za naša slova (TTF font), sekcijskim zaglavljima, tabelarnim pregledom,
-    jelovnikom, spiskom kupovine, lekovitim biljem, preporukama i uputstvima za korisnika.
+    sa zaglavljem laboratorije/ordinacije (logo, naziv, adresa, telefon),
+    napomenom lekara/laboranta i punom podrškom za naša slova (TTF font).
     """
+    import io
+    import tempfile
+
+    ustanova = podaci_ustanove or {}
+    naziv_ustanove = str(ustanova.get("naziv", "") or "").strip()
+    adresa_ustanove = str(ustanova.get("adresa", "") or "").strip()
+    telefon_ustanove = str(ustanova.get("telefon", "") or "").strip()
+    kontakt_dodatno = str(ustanova.get("kontakt_dodatno", "") or "").strip()
+    logo_bytes = ustanova.get("logo_bytes")
+    logo_path_arg = ustanova.get("logo_path")
+
     def _pronadji_font() -> Optional[str]:
         kandidati = [
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
@@ -1828,6 +1841,12 @@ def generisi_pdf_izvestaj(
         s = str(txt or "")
         s = s.replace("**", "").replace("__", "").replace("`", "").replace("\r", " ")
         return " ".join(s.split())
+
+    def _ocisti_viselinijski(txt: Any) -> str:
+        s = str(txt or "").replace("\r\n", "\n").replace("\r", "\n")
+        s = s.replace("**", "").replace("__", "").replace("`", "")
+        linije = [" ".join(ln.split()) for ln in s.splitlines()]
+        return "\n".join([ln for ln in linije if ln]).strip()
 
     def _transliterisi(txt: str) -> str:
         zamene = {
@@ -1853,7 +1872,32 @@ def generisi_pdf_izvestaj(
         res = " ".join(out).strip()
         return res if res else " "
 
+    def _pripremi_logo_fajl() -> Optional[str]:
+        if logo_bytes:
+            try:
+                from PIL import Image
+                img = Image.open(io.BytesIO(logo_bytes))
+                if img.mode in ("RGBA", "LA", "P"):
+                    bg = Image.new("RGB", img.size, (255, 255, 255))
+                    if img.mode == "P":
+                        img = img.convert("RGBA")
+                    bg.paste(img, mask=img.split()[-1] if "A" in img.getbands() else None)
+                    img = bg
+                else:
+                    img = img.convert("RGB")
+                img.thumbnail((320, 180))
+                tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".png")
+                img.save(tmp.name, format="PNG")
+                tmp.close()
+                return tmp.name
+            except Exception:
+                return None
+        if logo_path_arg and os.path.exists(str(logo_path_arg)):
+            return str(logo_path_arg)
+        return None
+
     ttf_path = _pronadji_font()
+    temp_logo_path = _pripremi_logo_fajl()
 
     try:
         from fpdf import FPDF  # type: ignore
@@ -1869,7 +1913,7 @@ def generisi_pdf_izvestaj(
                 if self.page_no() > 1:
                     self.set_font(self.font_fam, size=8)
                     self.set_text_color(110, 120, 130)
-                    naslov_h = "KOMPLETAN IZVEŠTAJ ANALIZE ZDRAVLJA"
+                    naslov_h = naziv_ustanove if naziv_ustanove else "ANALIZA ZDRAVLJA PRO - IZVEŠTAJ"
                     if not self.use_ttf:
                         naslov_h = _transliterisi(naslov_h)
                     self.cell(0, 6, naslov_h, align="R")
@@ -1880,7 +1924,8 @@ def generisi_pdf_izvestaj(
                 self.set_y(-11)
                 self.set_font(self.font_fam, size=8)
                 self.set_text_color(110, 120, 130)
-                f_txt = f"Strana {self.page_no()}/{{nb}} | Informativno-edukativni izveštaj (nije zamena za lekarski pregled)"
+                f_ust = f" | {naziv_ustanove}" if naziv_ustanove else ""
+                f_txt = f"Strana {self.page_no()}/{{nb}}{f_ust} | Informativno-edukativni izveštaj"
                 if not self.use_ttf:
                     f_txt = _transliterisi(f_txt)
                 self.cell(0, 6, f_txt, align="C")
@@ -1921,12 +1966,64 @@ def generisi_pdf_izvestaj(
 
         pdf.add_page()
 
+        # Blok zaglavlja laboratorije / ordinacije (logo + naziv + adresa + telefon)
+        ima_ustanovu = any([naziv_ustanove, adresa_ustanove, telefon_ustanove, kontakt_dodatno, temp_logo_path])
+        if ima_ustanovu:
+            y_start = pdf.get_y()
+            x_left = pdf.l_margin
+            usable_w = pdf.w - pdf.l_margin - pdf.r_margin
+            logo_w = 24.0 if temp_logo_path else 0.0
+            gap_w = 4.0 if temp_logo_path else 0.0
+
+            if temp_logo_path:
+                try:
+                    pdf.image(temp_logo_path, x=x_left, y=y_start + 1, w=logo_w)
+                except Exception:
+                    pass
+
+            text_x = x_left + logo_w + gap_w
+            text_w = usable_w - logo_w - gap_w
+            pdf.set_xy(text_x, y_start)
+
+            if naziv_ustanove:
+                n_txt = _ocisti(naziv_ustanove)
+                if not pdf.use_ttf:
+                    n_txt = _transliterisi(n_txt)
+                pdf.set_font(pdf.font_fam, size=12)
+                pdf.set_text_color(27, 94, 32)
+                pdf.multi_cell(text_w, 5.5, n_txt)
+
+            kontakt_linije = []
+            if adresa_ustanove:
+                kontakt_linije.append(f"Adresa: {_ocisti(adresa_ustanove)}")
+            if telefon_ustanove:
+                kontakt_linije.append(f"Telefon: {_ocisti(telefon_ustanove)}")
+            if kontakt_dodatno:
+                kontakt_linije.append(_ocisti(kontakt_dodatno))
+
+            if kontakt_linije:
+                k_txt = "  |  ".join(kontakt_linije)
+                if not pdf.use_ttf:
+                    k_txt = _transliterisi(k_txt)
+                pdf.set_x(text_x)
+                pdf.set_font(pdf.font_fam, size=8.8)
+                pdf.set_text_color(60, 70, 75)
+                pdf.multi_cell(text_w, 4.6, k_txt)
+
+            y_after_text = pdf.get_y()
+            y_after_logo = y_start + (20.0 if temp_logo_path else 0.0)
+            pdf.set_y(max(y_after_text, y_after_logo) + 2.5)
+            pdf.set_draw_color(46, 125, 50)
+            pdf.line(x_left, pdf.get_y(), pdf.w - pdf.r_margin, pdf.get_y())
+            pdf.ln(2.5)
+            pdf.set_text_color(25, 25, 25)
+
         # Glavno zaglavlje dokumenta
         pdf.set_fill_color(27, 94, 32)
         pdf.set_text_color(255, 255, 255)
         pdf.set_font(pdf.font_fam, size=14)
-        gl_naslov = "KOMPLETAN IZVEŠTAJ ANALIZE ZDRAVLJA"
-        gl_pod = "Laboratorijska procena (LIS), preporuke ishrane, 7-dnevni jelovnik, bilje i uputstva"
+        gl_naslov = "ANALIZA ZDRAVLJA PRO — LABORATORIJSKI IZVEŠTAJ"
+        gl_pod = "Stručna procena (LIS), preporuke ishrane, 7-dnevni jelovnik, bilje i uputstva"
         if not pdf.use_ttf:
             gl_naslov = _transliterisi(gl_naslov)
             gl_pod = _transliterisi(gl_pod)
@@ -1936,8 +2033,8 @@ def generisi_pdf_izvestaj(
         pdf.ln(3)
         pdf.set_text_color(25, 25, 25)
 
-        # 1. Osnovni podaci i profil korisnika
-        pdf.sekcija_naslov("1. Osnovni podaci i profil korisnika")
+        # 1. Osnovni podaci i profil pacijenta
+        pdf.sekcija_naslov("1. Osnovni podaci i profil pacijenta")
         ime_c = _ocisti(ime_pacijenta) or "Nije navedeno"
         datum_k = _ocisti(rezultat_analize.get("datum_kontrole", "-"))
         datum_izv = datetime.now().strftime("%d.%m.%Y.")
@@ -1954,6 +2051,12 @@ def generisi_pdf_izvestaj(
         if _ocisti(lekovi):
             pdf.tekst_red(f"Navedena terapija / lekovi: {_ocisti(lekovi)}")
 
+        # Napomena lekara / laboranta za PDF izveštaj
+        napomena_c = _ocisti_viselinijski(napomena_lekara)
+        if napomena_c:
+            pdf.sekcija_naslov("Napomena lekara / laboranta")
+            for pasus in napomena_c.splitlines():
+                pdf.tekst_red(pasus, size=9.2, indent=2.0)
         # Upozorenja uz lekove ako postoje
         upoz = rezultat_analize.get("upozorenja_lekovi") or []
         if upoz:
@@ -2133,6 +2236,11 @@ def generisi_pdf_izvestaj(
 
         raw = pdf.output()
         pdf_bytes = bytes(raw) if isinstance(raw, (bytes, bytearray)) else str(raw).encode("latin-1", "replace")
+        if temp_logo_path and logo_bytes and os.path.exists(temp_logo_path):
+            try:
+                os.remove(temp_logo_path)
+            except Exception:
+                pass
         if pdf_bytes.startswith(b"%PDF-"):
             return pdf_bytes
     except Exception:

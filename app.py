@@ -25,9 +25,23 @@ from vezbe_lokomotorni import (
     predlozi_program_po_simptomima,
     dohvati_program_vezbi,
 )
+from pro_nalozi import (
+    PAKETI_PRO,
+    dohvati_aktivni_nalog,
+    status_pristupa_naloga,
+    potrosi_jedan_pristup_za_analizu,
+    prikazi_pro_nalog_i_pakete_ui,
+    ucitaj_bazu_naloga,
+    sacuvaj_bazu_naloga,
+    kreiraj_nalog_ustanove,
+    dodeli_paket_nalogu,
+    dodeli_prilagodjeni_pristup,
+    promeni_status_pristupa_korisnika,
+    obrisi_nalog_korisnika,
+)
 
 st.set_page_config(
-    page_title="ANALIZA ZDRAVLJA – Online savetovalište | Bašta prirode",
+    page_title="ANALIZA ZDRAVLJA PRO – Sistem za laboratorije i ordinacije",
     page_icon="🌿",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -112,6 +126,19 @@ if "pristup_otkljucan" not in st.session_state:
     st.session_state["pristup_otkljucan"] = False
 if "istorija_analiza" not in st.session_state:
     st.session_state["istorija_analiza"] = []
+if "admin_ulogovan" not in st.session_state:
+    st.session_state["admin_ulogovan"] = False
+
+
+def _dohvati_admin_lozinku() -> str:
+    try:
+        for klj in ("ADMIN_LOZINKA", "PRO_ADMIN_PIN"):
+            if klj in st.secrets and str(st.secrets[klj]).strip():
+                return str(st.secrets[klj]).strip()
+    except Exception:
+        pass
+    env_p = os.environ.get("ADMIN_LOZINKA", "").strip()
+    return env_p if env_p else "admin123"
 
 
 def stilizuj_red_odstupanja(row):
@@ -137,13 +164,49 @@ def dohvati_validne_kodove() -> set:
 
 st.markdown("""
 <div class="main-header">
-    <h1>🌿 ANALIZA ZDRAVLJA – Online savetovalište</h1>
-    <p>Kompletna laboratorijska procena (LIS referentne vrednosti), zdravstveni indeksi, uporedni pregled nalaza, 7-dnevni jelovnik, lekovito bilje, plan vežbi sa ilustracijama i prirodni preparati (www.smbk.rs).</p>
+    <h1>🏥 ANALIZA ZDRAVLJA PRO – Platforma za laboratorije i lekarske ordinacije</h1>
+    <p>Stručna laboratorijska procena (LIS referentne vrednosti), brendirani PDF izveštaji sa logom i kontaktom ustanove, napomene lekara/laboranta, zdravstveni indeksi, uporedni pregled nalaza i plan preporuka.</p>
 </div>
 """, unsafe_allow_html=True)
 
+ustanova_iz_naloga = prikazi_pro_nalog_i_pakete_ui()
+st.divider()
+
 with st.sidebar:
-    st.header("👤 Podaci o korisniku")
+    with st.expander("🏥 Podaci o laboratoriji / ordinaciji (za PDF)", expanded=True):
+        naziv_ustanove = st.text_input(
+            "Naziv laboratorije / ordinacije:",
+            value=ustanova_iz_naloga.get("naziv", ""),
+            placeholder="Npr. Poliklinika / Lab Vita",
+            key="pro_naziv_ustanove",
+        )
+        adresa_ustanove = st.text_input(
+            "Adresa:",
+            value=ustanova_iz_naloga.get("adresa", ""),
+            placeholder="Npr. Kneza Miloša 14, Jagodina",
+            key="pro_adresa_ustanove",
+        )
+        telefon_ustanove = st.text_input(
+            "Kontakt telefon:",
+            value=ustanova_iz_naloga.get("telefon", ""),
+            placeholder="Npr. 035/123-456 ili 063/123-456",
+            key="pro_telefon_ustanove",
+        )
+        logo_fajl = st.file_uploader(
+            "Logo laboratorije / ordinacije (PNG, JPG):",
+            type=["png", "jpg", "jpeg"],
+            key="pro_logo_upload",
+        )
+
+    napomena_lekara = st.text_area(
+        "🩺 Napomena lekara / laboranta (štampa se u PDF-u):",
+        placeholder="Unesite stručnu napomenu, komentar uz nalaz ili preporuku za pacijenta...",
+        height=110,
+        key="pro_napomena_lekara",
+    )
+
+    st.divider()
+    st.header("👤 Podaci o pacijentu")
     ime_korisnika = st.text_input("Ime i prezime (opciono, za PDF)", placeholder="Npr. Marko Marković")
     pol = st.radio("Pol (obavezno zbog referentnih vrednosti):", ["Muškarac", "Žena"], horizontal=True)
     godine = st.number_input("Godine starosti:", min_value=1, max_value=120, value=45, step=1)
@@ -207,6 +270,7 @@ rezim_tabs = st.tabs([
     "📈 2. Uporedi stari i novi nalaz",
     "🩺 3. Vodič po simptomima",
     "🦴 4. Plan vežbi (Lokomotorni aparat)",
+    "🛡️ 5. Admin meni (Korisnici i pristup)",
 ])
 
 # =========================================================
@@ -340,45 +404,14 @@ with rezim_tabs[0]:
     st.divider()
 
     # =========================================================
-    # BLOK ZA IPS QR KOD (RSD) I KOD PRISTUPA
+    # PRO STATUS PRISTUPA USTANOVE
     # =========================================================
-    with st.expander("💳 Plaćanje pristupa analizi putem IPS QR koda (RSD) i kod pristupa", expanded=not st.session_state["pristup_otkljucan"]):
-        col_qr1, col_qr2 = st.columns([1, 2])
-        with col_qr1:
-            if os.path.exists("ips_qr.png"):
-                st.image("ips_qr.png", caption="Skenirajte IPS QR kod u mBanking aplikaciji (800,00 RSD)", width=220)
-            else:
-                st.info("IPS QR slika (`ips_qr.png`) još nije otpremljena u repozitorijum.")
-        with col_qr2:
-            st.markdown("""
-            **Uputstvo za uplatu u dinarima (RSD):**
-            1. Otvorite aplikaciju svoje banke (**mBanking**) i izaberite **IPS skeniraj / Plati**.
-            2. Skenirajte QR kod levo (iznos **800,00 RSD**, primalac **Dragan Ljubisavljević, Jagodina**, račun **265-0000000658639-41**).
-            3. Nakon uplate javite se na **063/252-441** ili **draganipriroda@gmail.com** za dobijanje koda pristupa, zatim unesite kod ispod.
-            """)
-            col_kod1, col_kod2 = st.columns([2, 1])
-            with col_kod1:
-                uneseni_kod = st.text_input(
-                    "Kod pristupa:",
-                    placeholder="Unesite kod pristupa (npr. AZ-1001)...",
-                    key="kod_pristupa_input",
-                )
-            with col_kod2:
-                st.write("")
-                st.write("")
-                potvrdi_kod_btn = st.button("🔓 Potvrdi kod pristupa", use_container_width=True)
-
-            if potvrdi_kod_btn:
-                validni_kodovi = dohvati_validne_kodove()
-                if uneseni_kod.strip().upper() in validni_kodovi:
-                    st.session_state["pristup_otkljucan"] = True
-                    st.success("✅ Kod pristupa je ispravan. Analiza i PDF izveštaj su otključani!")
-                else:
-                    st.session_state["pristup_otkljucan"] = False
-                    st.error("❌ Neispravan kod pristupa. Proverite kod ili izvršite uplatu preko IPS QR koda.")
-
-        if st.session_state["pristup_otkljucan"]:
-            st.info("🔓 Pristup je aktivan za ovu sesiju.")
+    _akt_nalog_info = dohvati_aktivni_nalog()
+    _st_pristup_info = status_pristupa_naloga(_akt_nalog_info)
+    if _st_pristup_info["aktivan"]:
+        st.success(f"🔓 **Aktivna licenca ustanove:** {_st_pristup_info['opis']}")
+    else:
+        st.warning(f"🔒 **Pristup nije aktivan:** {_st_pristup_info['opis']}")
 
     rezim_ishrane_izbor = st.selectbox(
         "🥗 Željeni režim za 7-dnevni jelovnik i kupovinu:",
@@ -395,11 +428,20 @@ with rezim_tabs[0]:
         analiziraj_btn = st.button("🚀 POKRENI KOMPLETNU ANALIZU ZDRAVLJA", type="primary", use_container_width=True)
 
     if analiziraj_btn:
-        if not st.session_state["pristup_otkljucan"]:
-            st.error("🔒 Za pokretanje kompletne analize i preuzimanje PDF izveštaja potrebno je da izvršite uplatu preko IPS QR koda i potvrdite ispravan kod pristupa.")
+        akt_nalog = dohvati_aktivni_nalog()
+        st_pristup = status_pristupa_naloga(akt_nalog)
+        if not akt_nalog:
+            st.error("🔒 Prijavite se ili kreirajte nalog laboratorije/ordinacije na vrhu stranice da biste pokrenuli analizu.")
+        elif not st_pristup["aktivan"]:
+            st.error("🔒 Nemate aktivan paket ni preostale kredite (500 RSD za 1 analizu, 2.800 RSD mesečno, 24.000 RSD godišnje).")
         elif not uneseni_parametri:
             st.error("❌ Molimo vas da učitate nalaz ili unesete bar jedan laboratorijski parametar veći od 0.")
         else:
+            ok_trosak, poruka_trosak = potrosi_jedan_pristup_za_analizu(akt_nalog["email"])
+            if not ok_trosak:
+                st.error(f"❌ {poruka_trosak}")
+                st.stop()
+            st.caption(f"ℹ️ {poruka_trosak}")
             with st.spinner("Analiziram rezultate prema LIS referentnim opsezima..."):
                 rezultat = analiziraj_nalaz(
                     uneseni_parametri=uneseni_parametri,
@@ -580,6 +622,13 @@ with rezim_tabs[0]:
                             st.caption(f"Napomena: {obl_ui['napomena']}")
 
             st.divider()
+            logo_bajtovi = logo_fajl.getvalue() if logo_fajl is not None else None
+            podaci_ustanove_pdf = {
+                "naziv": naziv_ustanove,
+                "adresa": adresa_ustanove,
+                "telefon": telefon_ustanove,
+                "logo_bytes": logo_bajtovi,
+            }
             pdf_bytes = generisi_pdf_izvestaj(
                 ime_pacijenta=ime_korisnika,
                 pol=pol,
@@ -590,6 +639,8 @@ with rezim_tabs[0]:
                 visina_cm=float(visina_cm) if "visina_cm" in locals() and visina_cm else None,
                 tezina_kg=float(tezina_kg) if "tezina_kg" in locals() and tezina_kg else None,
                 kvalitativni_urin=st.session_state.get("ocr_kvalitativni_urin"),
+                podaci_ustanove=podaci_ustanove_pdf,
+                napomena_lekara=napomena_lekara,
             )
             st.download_button(
                 label="📥 PREUZMI KOMPLETAN PDF IZVEŠTAJ (sa jelovnikom i preporukama)",
@@ -747,6 +798,209 @@ with rezim_tabs[3]:
             "Uz ciljane vežbe i rasterećenje, za podršku zglobovima, hrskavici i smirivanje zapaljenskih procesa "
             "pogledajte **Tinkturu gljive Veselka** i **Brezin sok (5L)** na [www.smbk.rs](https://www.smbk.rs)."
         )
+
+# =========================================================
+# REŽIM 5: ADMINISTRATIVNI MENI — EVIDENCIJA KORISNIKA I ODOBRAVANJE PRISTUPA
+# =========================================================
+with rezim_tabs[4]:
+    st.subheader("🛡️ Administrativni meni — Evidencija korisnika i odobravanje pristupa")
+
+    if not st.session_state["admin_ulogovan"]:
+        st.info(
+            "Unesite administratorsku lozinku / PIN za pristup evidenciji korisnika, pregledu uplata i odobravanju pristupa "
+            "(podrazumevano: `admin123`, ili vrednost `ADMIN_LOZINKA` / `PRO_ADMIN_PIN` iz `st.secrets`)."
+        )
+        with st.form("admin_login_form"):
+            adm_pass = st.text_input("Administratorska lozinka / PIN:", type="password")
+            adm_submit = st.form_submit_button("Prijavi se u Admin meni", type="primary")
+            if adm_submit:
+                if adm_pass == _dohvati_admin_lozinku():
+                    st.session_state["admin_ulogovan"] = True
+                    st.success("Uspešno ste prijavljeni kao administrator.")
+                    st.rerun()
+                else:
+                    st.error("Pogrešna administratorska lozinka.")
+    else:
+        col_top1, col_top2 = st.columns([4, 1])
+        with col_top2:
+            if st.button("🚪 Odjavi admina", key="btn_admin_logout", use_container_width=True):
+                st.session_state["admin_ulogovan"] = False
+                st.rerun()
+
+        baza = ucitaj_bazu_naloga()
+        svi_nalozi = list(baza.get("nalozi", {}).values())
+        zahtevi_uplata = baza.get("zahtevi_uplata", [])
+
+        uk_kor = len(svi_nalozi)
+        na_cek = sum(1 for n in svi_nalozi if n.get("status_pristupa") == "pending")
+        odobreni = sum(1 for n in svi_nalozi if n.get("status_pristupa") == "approved")
+        blokirani = sum(1 for n in svi_nalozi if n.get("status_pristupa") == "blocked")
+        upl_cek = sum(1 for z in zahtevi_uplata if z.get("status") == "na_cekanju")
+
+        m1, m2, m3, m4, m5 = st.columns(5)
+        m1.metric("Ukupno korisnika", uk_kor)
+        m2.metric("Na čekanju", na_cek)
+        m3.metric("Odobreni", odobreni)
+        m4.metric("Blokirani", blokirani)
+        m5.metric("Zahtevi uplata", upl_cek)
+
+        if upl_cek > 0:
+            st.markdown("#### 💳 Zahtevi za aktivaciju paketa (uplate na čekanju)")
+            for idx_z, z in enumerate(zahtevi_uplata):
+                if z.get("status") == "na_cekanju":
+                    zc1, zc2, zc3 = st.columns([3.2, 1, 1])
+                    with zc1:
+                        st.markdown(
+                            f"**`{z.get('id')}`** | **{z.get('naziv_ustanove')}** (`{z.get('email')}`) — "
+                            f"**{z.get('paket_naziv')}** ({z.get('iznos_rsd')} RSD) | Poziv: `{z.get('poziv_na_broj') or '-'}` | {z.get('vreme')}"
+                        )
+                    with zc2:
+                        if st.button("✅ Odobri uplatu", key=f"adm_odobri_upl_{idx_z}", type="primary", use_container_width=True):
+                            ok_d, msg_d = dodeli_paket_nalogu(z["email"], z["paket_kljuc"])
+                            z["status"] = "odobreno" if ok_d else "greska"
+                            sacuvaj_bazu_naloga(baza)
+                            st.success(msg_d)
+                            st.rerun()
+                    with zc3:
+                        if st.button("❌ Odbij", key=f"adm_odbij_upl_{idx_z}", use_container_width=True):
+                            z["status"] = "odbijeno"
+                            sacuvaj_bazu_naloga(baza)
+                            st.warning("Zahtev je odbijen.")
+                            st.rerun()
+            st.divider()
+
+        with st.expander("➕ Dodaj novog korisnika / ustanovu ručno", expanded=False):
+            with st.form("adm_novi_korisnik_form"):
+                nc1, nc2, nc3 = st.columns(3)
+                with nc1:
+                    n_naziv = st.text_input("Naziv laboratorije / ordinacije*")
+                    n_email = st.text_input("E-mail adresa*")
+                with nc2:
+                    n_loz = st.text_input("Početna lozinka (min. 6 karaktera)*", value="pro12345")
+                    n_status = st.selectbox("Status pristupa", ["approved", "pending", "blocked"])
+                with nc3:
+                    n_paket = st.selectbox(
+                        "Početni paket (opciono)",
+                        ["none", "pojedinacna", "mesecni", "godisnji"],
+                        format_func=lambda k: "Bez paketa (0)" if k == "none" else PAKETI_PRO[k]["naziv"],
+                    )
+                    n_nap = st.text_input("Napomena")
+                if st.form_submit_button("Sačuvaj korisnika", type="primary"):
+                    ok_k, msg_k = kreiraj_nalog_ustanove(
+                        email=n_email,
+                        lozinka=n_loz,
+                        naziv_ustanove=n_naziv,
+                        status_pristupa=n_status,
+                        napomena=n_nap,
+                    )
+                    if ok_k:
+                        if n_paket != "none":
+                            dodeli_paket_nalogu(n_email, n_paket)
+                        st.success(msg_k)
+                        st.rerun()
+                    else:
+                        st.error(msg_k)
+
+        st.markdown("#### 📋 Evidencija registrovanih korisnika i status pristupa")
+        fc1, fc2 = st.columns([1, 2])
+        with fc1:
+            f_status = st.selectbox(
+                "Filter po statusu:",
+                ["Svi", "pending (na čekanju)", "approved (odobreni)", "blocked (blokirani)"],
+                key="adm_filter_status",
+            )
+        with fc2:
+            f_query = st.text_input("Pretraga (naziv, e-mail, telefon, napomena):", key="adm_search_q").strip().lower()
+
+        filtrirani_nalozi = []
+        for n in svi_nalozi:
+            st_n = str(n.get("status_pristupa", "pending")).lower()
+            if f_status.startswith("pending") and st_n != "pending":
+                continue
+            if f_status.startswith("approved") and st_n != "approved":
+                continue
+            if f_status.startswith("blocked") and st_n != "blocked":
+                continue
+            hay = f"{n.get('naziv_ustanove', '')} {n.get('email', '')} {n.get('telefon', '')} {n.get('napomena', '')}".lower()
+            if f_query and f_query not in hay:
+                continue
+            filtrirani_nalozi.append(n)
+
+        if not filtrirani_nalozi:
+            st.info("Nema evidentiranih korisnika za izabrani filter.")
+        else:
+            redovi_evid = []
+            for n in filtrirani_nalozi:
+                st_info_n = status_pristupa_naloga(n)
+                redovi_evid.append({
+                    "Ustanova / Korisnik": n.get("naziv_ustanove", ""),
+                    "E-mail": n.get("email", ""),
+                    "Telefon": n.get("telefon", ""),
+                    "Status odobrenja": n.get("status_pristupa", "pending"),
+                    "Paket": n.get("paket_naziv", "-"),
+                    "Krediti": int(n.get("krediti", 0) or 0),
+                    "Pretplata do": st_info_n.get("pretplata_do_str", "-"),
+                    "Urađeno analiza": int(n.get("ukupno_analiza", 0) or 0),
+                    "Registrovan": str(n.get("kreiran", ""))[:16].replace("T", " "),
+                    "Napomena": n.get("napomena", ""),
+                })
+            st.dataframe(pd.DataFrame(redovi_evid), use_container_width=True, hide_index=True)
+
+            st.markdown("#### ⚙️ Upravljanje pristupom izabranog korisnika")
+            izabrani_email = st.selectbox(
+                "Izaberite korisnika iz evidencije:",
+                options=[n["email"] for n in filtrirani_nalozi],
+                format_func=lambda em: f"{baza['nalozi'][em].get('naziv_ustanove', em)} ({em}) — [{baza['nalozi'][em].get('status_pristupa', 'pending')}]",
+                key="adm_sel_korisnik_email",
+            )
+            sel_nalog = baza["nalozi"].get(izabrani_email)
+            if sel_nalog:
+                uc1, uc2, uc3, uc4 = st.columns(4)
+                with uc1:
+                    dodaj_kr = st.number_input("Dodaj kredita (analiza)", min_value=0, max_value=10000, value=0, step=1, key="adm_u_kr")
+                with uc2:
+                    dodaj_dana = st.number_input("Dodaj dana pretplate", min_value=0, max_value=3650, value=30, step=1, key="adm_u_dana")
+                with uc3:
+                    brzi_paket = st.selectbox(
+                        "Ili dodeli gotov paket",
+                        ["none", "pojedinacna", "mesecni", "godisnji"],
+                        format_func=lambda k: "Prilagođeno (levo)" if k == "none" else PAKETI_PRO[k]["naziv"],
+                        key="adm_u_paket",
+                    )
+                with uc4:
+                    u_napomena = st.text_input("Napomena", value=str(sel_nalog.get("napomena", "")), key="adm_u_nap")
+
+                bc1, bc2, bc3, bc4 = st.columns(4)
+                with bc1:
+                    if st.button("✅ Odobri i aktiviraj", type="primary", use_container_width=True, key="btn_adm_u_odobri"):
+                        if brzi_paket != "none":
+                            ok_u, msg_u = dodeli_paket_nalogu(izabrani_email, brzi_paket)
+                            promeni_status_pristupa_korisnika(izabrani_email, "approved", napomena=u_napomena)
+                        else:
+                            ok_u, msg_u = dodeli_prilagodjeni_pristup(
+                                email=izabrani_email,
+                                novi_status="approved",
+                                dodaj_kredite=int(dodaj_kr),
+                                dana_pretplate=int(dodaj_dana),
+                                napomena=u_napomena,
+                            )
+                        st.success(msg_u) if ok_u else st.error(msg_u)
+                        st.rerun()
+                with bc2:
+                    if st.button("⏳ Stavi na čekanje", use_container_width=True, key="btn_adm_u_pending"):
+                        ok_u, msg_u = promeni_status_pristupa_korisnika(izabrani_email, "pending", napomena=u_napomena)
+                        st.info(msg_u)
+                        st.rerun()
+                with bc3:
+                    if st.button("⛔ Blokiraj pristup", use_container_width=True, key="btn_adm_u_block"):
+                        ok_u, msg_u = promeni_status_pristupa_korisnika(izabrani_email, "blocked", napomena=u_napomena)
+                        st.warning(msg_u)
+                        st.rerun()
+                with bc4:
+                    if st.button("🗑️ Obriši korisnika", use_container_width=True, key="btn_adm_u_del"):
+                        ok_u, msg_u = obrisi_nalog_korisnika(izabrani_email)
+                        st.warning(msg_u)
+                        st.rerun()
 
 # ---------------------------------------------------------
 # TRAJNI REKLAMNI BLOK ZA PROIZVODE SA SMBK.RS
