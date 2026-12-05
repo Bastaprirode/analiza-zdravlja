@@ -1296,6 +1296,8 @@ with rezim_tabs[0]:
             with st.expander("Prikaži očitan sirovi tekst sa nalaza"):
                 st.text(st.session_state["ocr_sirovi_tekst"])
 
+    if st.session_state.get("ocr_status_poruka"):
+        st.success(st.session_state["ocr_status_poruka"])
     st.subheader("🧪 KORAK 2: Unos i provera parametara krvi i urina (LIS standard)")
     st.caption("Nazivi, jedinice i referentni opsezi usklađeni su sa LIS laboratorijskim izveštajem. Ostavite **0.00** za parametre koje niste radili.")
 
