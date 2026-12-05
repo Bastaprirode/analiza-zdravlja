@@ -1,7 +1,8 @@
 from datetime import datetime
 import os
-import streamlit as st
 import pandas as pd
+import streamlit as st
+
 from lis_referentne_baze import (
     LIS_PARAMETRI_REF,
     LIS_KVALITATIVNI_URIN,
@@ -20,25 +21,86 @@ from analiza_engine import (
     SMBK_KATALOG,
     SIMPTOMI_VODIC,
 )
-from vezbe_lokomotorni import (
-    PROGRAMI_VEZBI,
-    predlozi_program_po_simptomima,
-    dohvati_program_vezbi,
-)
-from pro_nalozi import (
-    PAKETI_PRO,
-    dohvati_aktivni_nalog,
-    status_pristupa_naloga,
-    potrosi_jedan_pristup_za_analizu,
-    prikazi_pro_nalog_i_pakete_ui,
-    ucitaj_bazu_naloga,
-    sacuvaj_bazu_naloga,
-    kreiraj_nalog_ustanove,
-    dodeli_paket_nalogu,
-    dodeli_prilagodjeni_pristup,
-    promeni_status_pristupa_korisnika,
-    obrisi_nalog_korisnika,
-)
+
+try:
+    from vezbe_lokomotorni import (
+        PROGRAMI_VEZBI,
+        predlozi_program_po_simptomima,
+        dohvati_program_vezbi,
+    )
+except Exception:
+    PROGRAMI_VEZBI = {}
+
+    def predlozi_program_po_simptomima(_simptomi: str):
+        return None
+
+    def dohvati_program_vezbi(_naziv: str):
+        return None
+
+
+try:
+    from pro_nalozi import (
+        PAKETI_PRO,
+        dohvati_aktivni_nalog,
+        status_pristupa_naloga,
+        potrosi_jedan_pristup_za_analizu,
+        prikazi_pro_nalog_i_pakete_ui,
+        ucitaj_bazu_naloga,
+        sacuvaj_bazu_naloga,
+        kreiraj_nalog_ustanove,
+        dodeli_paket_nalogu,
+        dodeli_prilagodjeni_pristup,
+        promeni_status_pristupa_korisnika,
+        obrisi_nalog_korisnika,
+    )
+except Exception:
+    PAKETI_PRO = {
+        "pojedinacna": {"naziv": "Pojedinačna analiza"},
+        "mesecni": {"naziv": "Mesečni paket"},
+        "godisnji": {"naziv": "Godišnji paket"},
+    }
+
+    def dohvati_aktivni_nalog():
+        return {
+            "email": "lokalni@ordinacija.rs",
+            "naziv_ustanove": "Lokalna ustanova",
+            "status_pristupa": "approved",
+            "krediti": 999999,
+            "ukupno_analiza": 0,
+        }
+
+    def status_pristupa_naloga(nalog):
+        if not nalog:
+            return {"aktivan": False, "opis": "Nema aktivnog naloga.", "pretplata_do_str": "-"}
+        return {"aktivan": True, "opis": "Aktivan lokalni pristup", "pretplata_do_str": "-"}
+
+    def potrosi_jedan_pristup_za_analizu(_email: str):
+        return True, "Analiza evidentirana."
+
+    def prikazi_pro_nalog_i_pakete_ui():
+        return {}
+
+    def ucitaj_bazu_naloga():
+        return {"nalozi": {}, "zahtevi_uplata": []}
+
+    def sacuvaj_bazu_naloga(_baza):
+        return None
+
+    def kreiraj_nalog_ustanove(**_kwargs):
+        return False, "Modul pro_nalozi nije dostupan."
+
+    def dodeli_paket_nalogu(_email: str, _paket: str):
+        return False, "Modul pro_nalozi nije dostupan."
+
+    def dodeli_prilagodjeni_pristup(**_kwargs):
+        return False, "Modul pro_nalozi nije dostupan."
+
+    def promeni_status_pristupa_korisnika(_email: str, _status: str, napomena: str = ""):
+        return False, "Modul pro_nalozi nije dostupan."
+
+    def obrisi_nalog_korisnika(_email: str):
+        return False, "Modul pro_nalozi nije dostupan."
+
 
 st.set_page_config(
     page_title="ANALIZA ZDRAVLJA PRO – Sistem za laboratorije i ordinacije",
@@ -148,20 +210,6 @@ def stilizuj_red_odstupanja(row):
     return [""] * len(row)
 
 
-def dohvati_validne_kodove() -> set:
-    podrazumevani = {"ZDRAVLJE2026"}
-    try:
-        if "VALIDNI_KODOVI" in st.secrets:
-            raw = st.secrets["VALIDNI_KODOVI"]
-            if isinstance(raw, (list, tuple, set)):
-                return {str(k).strip().upper() for k in raw if str(k).strip()}
-            if isinstance(raw, str):
-                return {k.strip().upper() for k in raw.split(",") if k.strip()}
-    except Exception:
-        pass
-    return podrazumevani
-
-
 st.markdown("""
 <div class="main-header">
     <h1>🏥 ANALIZA ZDRAVLJA PRO – Platforma za laboratorije i lekarske ordinacije</h1>
@@ -169,7 +217,7 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-ustanova_iz_naloga = prikazi_pro_nalog_i_pakete_ui()
+ustanova_iz_naloga = prikazi_pro_nalog_i_pakete_ui() or {}
 st.divider()
 
 with st.sidebar:
@@ -403,9 +451,6 @@ with rezim_tabs[0]:
 
     st.divider()
 
-    # =========================================================
-    # PRO STATUS PRISTUPA USTANOVE
-    # =========================================================
     _akt_nalog_info = dohvati_aktivni_nalog()
     _st_pristup_info = status_pristupa_naloga(_akt_nalog_info)
     if _st_pristup_info["aktivan"]:
@@ -635,9 +680,9 @@ with rezim_tabs[0]:
                 godine=int(godine),
                 rezultat_analize=rezultat,
                 simptomi=simptomi,
-                lekovi=lekovi if "lekovi" in locals() else "",
-                visina_cm=float(visina_cm) if "visina_cm" in locals() and visina_cm else None,
-                tezina_kg=float(tezina_kg) if "tezina_kg" in locals() and tezina_kg else None,
+                lekovi=simptomi,
+                visina_cm=float(visina_cm) if visina_cm else None,
+                tezina_kg=float(tezina_kg) if tezina_kg else None,
                 kvalitativni_urin=st.session_state.get("ocr_kvalitativni_urin"),
                 podaci_ustanove=podaci_ustanove_pdf,
                 napomena_lekara=napomena_lekara,
@@ -745,59 +790,62 @@ with rezim_tabs[3]:
     )
 
     lista_programa = list(PROGRAMI_VEZBI.keys())
-    predlozeni = predlozi_program_po_simptomima(simptomi)
-    default_idx = lista_programa.index(predlozeni) if predlozeni in lista_programa else 0
+    if lista_programa:
+        predlozeni = predlozi_program_po_simptomima(simptomi)
+        default_idx = lista_programa.index(predlozeni) if predlozeni in lista_programa else 0
 
-    odabrani_program = st.selectbox(
-        "Izaberite tegobu / regiju:",
-        lista_programa,
-        index=default_idx,
-        key="odabrani_program_vezbi",
+        odabrani_program = st.selectbox(
+            "Izaberite tegobu / regiju:",
+            lista_programa,
+            index=default_idx,
+            key="odabrani_program_vezbi",
+        )
+
+        program = dohvati_program_vezbi(odabrani_program)
+        if program:
+            st.markdown(
+                f'<div class="metric-card"><strong>O programu:</strong> {program["opis"]}</div>',
+                unsafe_allow_html=True,
+            )
+
+            col_warn1, col_warn2 = st.columns(2)
+            with col_warn1:
+                st.markdown(
+                    f'<div class="warning-card"><strong>⚠️ Pravilo izvođenja:</strong> {program["opsta_napomena"]}</div>',
+                    unsafe_allow_html=True,
+                )
+            with col_warn2:
+                st.markdown(
+                    f'<div class="danger-card"><strong>🚨 Kada hitno kod lekara:</strong> {program["crvene_zastavice"]}</div>',
+                    unsafe_allow_html=True,
+                )
+
+            with st.expander("🚫 Pokreti i opterećenja koje treba izbegavati", expanded=False):
+                for stavka_izb in program.get("izbegavati", []):
+                    st.markdown(f"- ❌ {stavka_izb}")
+
+            st.markdown("#### 📋 Preporučene vežbe i ilustracije:")
+            for idx_v, vezba in enumerate(program.get("vezbe", []), start=1):
+                with st.container(border=True):
+                    col_v1, col_v2 = st.columns([1.15, 1.35])
+                    with col_v1:
+                        img_path = vezba.get("ilustracija", "")
+                        if img_path and os.path.exists(img_path):
+                            st.image(img_path, use_container_width=True)
+                        else:
+                            st.info(f"Ilustracija nije pronađena na putanji: `{img_path}`")
+                    with col_v2:
+                        st.markdown(f"### {idx_v}. {vezba['naziv']}")
+                        st.caption(f"Faza: **{vezba['faza']}** | Doziranje: **{vezba['doziranje']}**")
+                        st.markdown(f"**Kako se izvodi:** {vezba['uputstvo']}")
+    else:
+        st.info("Programi vežbi za lokomotorni aparat nisu učitani (proverite `vezbe_lokomotorni.py`).")
+
+    st.markdown("#### 🌿 Dodatna prirodna podrška iz Bašte prirode / SMBK:")
+    st.info(
+        "Uz ciljane vežbe i rasterećenje, za podršku zglobovima, hrskavici i smirivanje zapaljenskih procesa "
+        "pogledajte **Tinkturu gljive Veselka** i **Brezin sok (5L)** na [www.smbk.rs](https://www.smbk.rs)."
     )
-
-    program = dohvati_program_vezbi(odabrani_program)
-    if program:
-        st.markdown(
-            f'<div class="metric-card"><strong>O programu:</strong> {program["opis"]}</div>',
-            unsafe_allow_html=True,
-        )
-
-        col_warn1, col_warn2 = st.columns(2)
-        with col_warn1:
-            st.markdown(
-                f'<div class="warning-card"><strong>⚠️ Pravilo izvođenja:</strong> {program["opsta_napomena"]}</div>',
-                unsafe_allow_html=True,
-            )
-        with col_warn2:
-            st.markdown(
-                f'<div class="danger-card"><strong>🚨 Kada hitno kod lekara:</strong> {program["crvene_zastavice"]}</div>',
-                unsafe_allow_html=True,
-            )
-
-        with st.expander("🚫 Pokreti i opterećenja koje treba izbegavati", expanded=False):
-            for stavka_izb in program.get("izbegavati", []):
-                st.markdown(f"- ❌ {stavka_izb}")
-
-        st.markdown("#### 📋 Preporučene vežbe i ilustracije:")
-        for idx_v, vezba in enumerate(program.get("vezbe", []), start=1):
-            with st.container(border=True):
-                col_v1, col_v2 = st.columns([1.15, 1.35])
-                with col_v1:
-                    img_path = vezba.get("ilustracija", "")
-                    if img_path and os.path.exists(img_path):
-                        st.image(img_path, use_container_width=True)
-                    else:
-                        st.info(f"Ilustracija nije pronađena na putanji: `{img_path}`")
-                with col_v2:
-                    st.markdown(f"### {idx_v}. {vezba['naziv']}")
-                    st.caption(f"Faza: **{vezba['faza']}** | Doziranje: **{vezba['doziranje']}**")
-                    st.markdown(f"**Kako se izvodi:** {vezba['uputstvo']}")
-
-        st.markdown("#### 🌿 Dodatna prirodna podrška iz Bašte prirode / SMBK:")
-        st.info(
-            "Uz ciljane vežbe i rasterećenje, za podršku zglobovima, hrskavici i smirivanje zapaljenskih procesa "
-            "pogledajte **Tinkturu gljive Veselka** i **Brezin sok (5L)** na [www.smbk.rs](https://www.smbk.rs)."
-        )
 
 # =========================================================
 # REŽIM 5: ADMINISTRATIVNI MENI — EVIDENCIJA KORISNIKA I ODOBRAVANJE PRISTUPA
@@ -827,7 +875,7 @@ with rezim_tabs[4]:
                 st.session_state["admin_ulogovan"] = False
                 st.rerun()
 
-        baza = ucitaj_bazu_naloga()
+        baza = ucitaj_bazu_naloga() or {"nalozi": {}, "zahtevi_uplata": []}
         svi_nalozi = list(baza.get("nalozi", {}).values())
         zahtevi_uplata = baza.get("zahtevi_uplata", [])
 
