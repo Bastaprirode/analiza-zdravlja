@@ -1015,10 +1015,11 @@ def prikazi_pro_nalog_i_pakete_ui() -> Dict[str, Any]:
         with c3:
             st.markdown("**Godišnji pristup**\n\n### 24.000 RSD\n\nAktivan pristup 365 dana.")
 
-        izbor_paketa = st.selectbox(
+        izbor_paketa = st.radio(
             "Izaberite iznos / paket koji uplaćujete:",
             options=["pojedinacna", "mesecni", "godisnji"],
             format_func=lambda k: f"{PAKETI_PRO[k]['naziv']} — {PAKETI_PRO[k]['cena_rsd']:,} RSD".replace(",", "."),
+            horizontal=True,
             key="pro_paket_sel",
         )
         podrazumevani_email = nalog.get("email", "") if nalog else ""
@@ -1043,12 +1044,18 @@ def prikazi_pro_nalog_i_pakete_ui() -> Dict[str, Any]:
             poziv_na_broj=poziv_br,
         )
 
+        from PIL import Image as _PilImage
+        import io as _ioStd
+        qr_pil_img = _PilImage.open(_ioStd.BytesIO(qr_png_b))
+
+        st.success(f"Izabrani iznos za uplatu: **{ips_info['iznos_formatiran']}** ({paket_obj['naziv']})")
+
         q_col1, q_col2 = st.columns([1, 1.45])
         with q_col1:
             st.image(
-                qr_png_b,
-                caption=f"IPS QR kod ({ips_info['iznos_formatiran']}) - račun 265-0000000658639-41",
-                width=210,
+                qr_pil_img,
+                caption=f"IPS QR kod za {ips_info['iznos_formatiran']} — račun {ips_info['racun']}",
+                width=220,
             )
             st.download_button(
                 label=f"⬇️ Preuzmi IPS QR ({ips_info['iznos_rsd']} RSD)",
@@ -1056,7 +1063,7 @@ def prikazi_pro_nalog_i_pakete_ui() -> Dict[str, Any]:
                 file_name=f"ips_qr_{ips_info['iznos_rsd']}_rsd.png",
                 mime="image/png",
                 use_container_width=True,
-                key=f"dl_ips_qr_{ips_info['iznos_rsd']}",
+                key=f"dl_ips_qr_{izbor_paketa}_{ips_info['iznos_rsd']}",
             )
         with q_col2:
             st.markdown(
@@ -1077,6 +1084,18 @@ def prikazi_pro_nalog_i_pakete_ui() -> Dict[str, Any]:
             )
             st.caption("IPS NBS QR tekst:")
             st.code(ips_info["payload"], language="text")
+
+        with st.expander("🔍 Pregled sva 3 IPS QR koda odjednom (500 / 2.800 / 24.000 RSD)", expanded=False):
+            t500, t2800, t24000 = st.columns(3)
+            for col_t, k_t in [(t500, "pojedinacna"), (t2800, "mesecni"), (t24000, "godisnji")]:
+                p_t = PAKETI_PRO[k_t]
+                info_t = napravi_ips_podatke(p_t["cena_rsd"], p_t["naziv"], podrazumevani_email, poziv_br)
+                b_t = generisi_ips_qr_png_bytes(p_t["cena_rsd"], p_t["naziv"], podrazumevani_email, poziv_br)
+                with col_t:
+                    st.markdown(f"**{info_t['iznos_formatiran']}**")
+                    st.image(_PilImage.open(_ioStd.BytesIO(b_t)), caption=p_t["naziv"], width=165)
+                    st.caption(f"Račun: {info_t['racun']}")
+                    st.code(info_t["payload"], language="text")
 
         st.markdown(
             "**Uputstvo za uplatu:** Skenirajte prikazani IPS QR kod u mBanking aplikaciji ili unesite podatke ručno, "
