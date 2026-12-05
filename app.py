@@ -497,6 +497,11 @@ with rezim_tabs[0]:
                 pol=pol,
                 godine=int(godine),
                 rezultat_analize=rezultat,
+                simptomi=simptomi,
+                lekovi=lekovi if "lekovi" in locals() else "",
+                visina_cm=float(visina_cm) if "visina_cm" in locals() and visina_cm else None,
+                tezina_kg=float(tezina_kg) if "tezina_kg" in locals() and tezina_kg else None,
+                kvalitativni_urin=st.session_state.get("ocr_kvalitativni_urin"),
             )
             st.download_button(
                 label="📥 PREUZMI KOMPLETAN PDF IZVEŠTAJ (sa jelovnikom i preporukama)",

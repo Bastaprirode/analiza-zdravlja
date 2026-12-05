@@ -1484,10 +1484,16 @@ def generisi_pdf_izvestaj(
     pol: str,
     godine: int,
     rezultat_analize: Dict[str, Any],
+    simptomi: str = "",
+    lekovi: str = "",
+    visina_cm: Optional[float] = None,
+    tezina_kg: Optional[float] = None,
+    kvalitativni_urin: Optional[Dict[str, str]] = None,
 ) -> bytes:
     """
-    Generiše validan PDF izveštaj u fpdf2 (sa TTF fontom za srpska slova bez zastarelog uni=True,
-    i sigurnim fallback-om na čist Helvetica PDF koji uvek počinje sa %PDF-).
+    Generiše uredan, višestranični i pregledno strukturisan PDF izveštaj u fpdf2
+    sa punom podrškom za naša slova (TTF font), sekcijskim zaglavljima, tabelarnim pregledom,
+    jelovnikom, spiskom kupovine, lekovitim biljem, preporukama i uputstvima za korisnika.
     """
     def _pronadji_font() -> Optional[str]:
         kandidati = [
@@ -1502,7 +1508,7 @@ def generisi_pdf_izvestaj(
                 return p
         return None
 
-    def _ocisti_tekst(txt: Any) -> str:
+    def _ocisti(txt: Any) -> str:
         s = str(txt or "")
         s = s.replace("**", "").replace("__", "").replace("`", "").replace("\r", " ")
         return " ".join(s.split())
@@ -1512,138 +1518,266 @@ def generisi_pdf_izvestaj(
             "č": "c", "ć": "c", "ž": "z", "š": "s", "đ": "dj",
             "Č": "C", "Ć": "C", "Ž": "Z", "Š": "S", "Đ": "Dj",
             "–": "-", "—": "-", "→": "->", "•": "*", "✅": "[OK]", "🔴": "[!]", "⚠️": "[!]",
-            "🛒": "", "🍵": "", "🌿": "", "🌟": "", "📦": "", "📚": "", "🎁": "",
+            "🛒": "", "🍵": "", "🌿": "", "🌟": "", "📦": "", "📚": "", "🎁": "", "📋": "", "💡": "",
         }
         for k, v in zamene.items():
             txt = txt.replace(k, v)
         return txt.encode("latin-1", "replace").decode("latin-1")
 
-    def _prelomi_duge_reci(linija: str, max_len: int = 55) -> str:
+    def _prelomi(linija: str, max_len: int = 58) -> str:
         if not linija:
             return " "
         reci = linija.split(" ")
-        nove = []
+        out = []
         for r in reci:
             if len(r) > max_len:
-                nove.extend([r[i:i + max_len] for i in range(0, len(r), max_len)])
+                out.extend([r[i:i + max_len] for i in range(0, len(r), max_len)])
             else:
-                nove.append(r)
-        rez = " ".join(nove).strip()
-        return rez if rez else " "
+                out.append(r)
+        res = " ".join(out).strip()
+        return res if res else " "
 
-    linije: List[str] = [
-        "ANALIZA ZDRAVLJA - KOMPLETAN IZVEŠTAJ",
-        f"Ime i prezime: {_ocisti_tekst(ime_pacijenta) or 'Nije navedeno'}",
-        f"Pol: {_ocisti_tekst(pol)} | Godine: {godine}",
-        f"Predloženi datum kontrole: {_ocisti_tekst(rezultat_analize.get('datum_kontrole', '-'))}",
-        "=" * 60,
-        "SAŽETAK I ZAKLJUČAK ANALIZE:",
-    ]
-
-    ai_txt = str(rezultat_analize.get("ai_tumacenje", "") or "")
-    if ai_txt.strip():
-        for raw_l in ai_txt.splitlines():
-            oc = _ocisti_tekst(raw_l)
-            if oc:
-                linije.append(oc)
-
-    svi_rez = rezultat_analize.get("svi_rezultati", [])
-    if svi_rez:
-        linije.append("-" * 60)
-        linije.append("PREGLED ANALIZIRANIH PARAMETARA:")
-        for r in svi_rez:
-            linije.append(
-                f"- {_ocisti_tekst(r.get('parametar'))}: {r.get('vrednost')} {_ocisti_tekst(r.get('jedinica'))} "
-                f"(Ref: {_ocisti_tekst(r.get('referentni_opseg'))}) -> {_ocisti_tekst(r.get('status'))}"
-            )
-
-    det_tum = rezultat_analize.get("detaljna_tumacenja", [])
-    if det_tum:
-        linije.append("-" * 60)
-        linije.append("DETALJNO TUMAČENJE ODSTUPANJA:")
-        for dt in det_tum:
-            linije.append(
-                f"* {_ocisti_tekst(dt.get('parametar'))} ({dt.get('vrednost')} {_ocisti_tekst(dt.get('jedinica'))}) - {_ocisti_tekst(dt.get('smer'))}"
-            )
-            linije.append(f"  Šta znači: {_ocisti_tekst(dt.get('znacenje_smera'))}")
-            linije.append(f"  Mogući uzroci: {_ocisti_tekst(dt.get('uzroci'))}")
-            linije.append(f"  Način rešavanja: {_ocisti_tekst(dt.get('resavanje'))}")
-
-    jelovnik = rezultat_analize.get("jelovnik")
-    if isinstance(jelovnik, dict):
-        dani = jelovnik.get("dani", [])
-        if dani:
-            linije.append("-" * 60)
-            linije.append("PREPORUČENI JELOVNIK:")
-            for d in dani:
-                if isinstance(d, (list, tuple)) and len(d) >= 4:
-                    linije.append(
-                        f"  {_ocisti_tekst(d[0])} | Doručak: {_ocisti_tekst(d[1])} | "
-                        f"Ručak: {_ocisti_tekst(d[2])} | Večera: {_ocisti_tekst(d[3])}"
-                    )
-        kupovina = jelovnik.get("lista_kupovina", [])
-        if kupovina:
-            linije.append("  Spisak namirnica za kupovinu: " + ", ".join(_ocisti_tekst(x) for x in kupovina if _ocisti_tekst(x)))
-
-    recepti = rezultat_analize.get("recepti_bilje", [])
-    alternativa = rezultat_analize.get("alternativa", [])
-    if recepti or alternativa:
-        linije.append("-" * 60)
-        linije.append("FITOTERAPIJA I LEKOVITO BILJE:")
-        for rec in recepti:
-            linije.append(f"  - Recept: {_ocisti_tekst(rec)}")
-        for alt in alternativa:
-            linije.append(f"  - Biljna preporuka: {_ocisti_tekst(alt)}")
-
-    preporuceni_smbk = rezultat_analize.get("preporuceni_smbk", [])
-    paket_kura = rezultat_analize.get("paket_kura")
-    proizvodi = rezultat_analize.get("proizvodi", [])
-    if preporuceni_smbk or paket_kura or proizvodi:
-        linije.append("-" * 60)
-        linije.append("PREPORUČENI PRIRODNI PREPARATI:")
-        for prod in preporuceni_smbk:
-            if isinstance(prod, dict):
-                linije.append(
-                    f"  - {_ocisti_tekst(prod.get('naziv'))} ({_ocisti_tekst(prod.get('cena'))}): "
-                    f"{_ocisti_tekst(prod.get('indikacija'))} | Primena: {_ocisti_tekst(prod.get('upotreba'))}"
-                )
-        if isinstance(paket_kura, dict):
-            linije.append(
-                f"  - Paket kura: {_ocisti_tekst(paket_kura.get('naziv'))} | Sastav: {_ocisti_tekst(paket_kura.get('sastav'))} "
-                f"| Kod: {_ocisti_tekst(paket_kura.get('promo_kod'))}"
-            )
-        for pr in proizvodi:
-            linije.append(f"  - {_ocisti_tekst(pr)}")
-
-    # Pokusaj 1: fpdf2 sa TTF fontom (bez zastarelog uni=True)
     ttf_path = _pronadji_font()
-    if ttf_path:
-        try:
-            from fpdf import FPDF  # type: ignore
-            pdf = FPDF()
-            pdf.set_auto_page_break(auto=True, margin=12)
-            pdf.add_page()
-            pdf.add_font("SrpskiPDF", "", ttf_path)
-            pdf.set_font("SrpskiPDF", size=9)
-            for l in linije:
-                pdf.multi_cell(0, 5, _prelomi_duge_reci(l))
-            raw = pdf.output()
-            pdf_bytes = bytes(raw) if isinstance(raw, (bytes, bytearray)) else str(raw).encode("latin-1", "replace")
-            if pdf_bytes.startswith(b"%PDF-"):
-                return pdf_bytes
-        except Exception:
-            pass
 
-    # Pokusaj 2: siguran fpdf2 sa ugrađenim Helvetica fontom i transliteracijom
     try:
         from fpdf import FPDF  # type: ignore
-        pdf = FPDF()
-        pdf.set_auto_page_break(auto=True, margin=12)
+
+        class IzvestajPDF(FPDF):
+            def __init__(self, use_ttf: bool):
+                super().__init__()
+                self.use_ttf = use_ttf
+                self.font_fam = "SrpskiPDF" if use_ttf else "Helvetica"
+                self.set_auto_page_break(auto=True, margin=15)
+
+            def header(self):
+                if self.page_no() > 1:
+                    self.set_font(self.font_fam, size=8)
+                    self.set_text_color(110, 120, 130)
+                    naslov_h = "KOMPLETAN IZVEŠTAJ ANALIZE ZDRAVLJA"
+                    if not self.use_ttf:
+                        naslov_h = _transliterisi(naslov_h)
+                    self.cell(0, 6, naslov_h, align="R")
+                    self.ln(8)
+                    self.set_text_color(25, 25, 25)
+
+            def footer(self):
+                self.set_y(-11)
+                self.set_font(self.font_fam, size=8)
+                self.set_text_color(110, 120, 130)
+                f_txt = f"Strana {self.page_no()}/{{nb}} | Informativno-edukativni izveštaj (nije zamena za lekarski pregled)"
+                if not self.use_ttf:
+                    f_txt = _transliterisi(f_txt)
+                self.cell(0, 6, f_txt, align="C")
+                self.set_text_color(25, 25, 25)
+
+            def sekcija_naslov(self, naslov: str):
+                self.ln(3)
+                self.set_fill_color(232, 245, 233)
+                self.set_draw_color(46, 125, 50)
+                self.set_text_color(27, 94, 32)
+                self.set_font(self.font_fam, size=10.5)
+                t = naslov if self.use_ttf else _transliterisi(naslov)
+                self.set_x(self.l_margin)
+                self.cell(0, 7.5, f"  {t}", border="L", fill=True, new_x="LMARGIN", new_y="NEXT")
+                self.ln(1.5)
+                self.set_text_color(25, 25, 25)
+
+            def tekst_red(self, tekst: str, size: int = 9, indent: float = 0.0, bold_prefix: str = ""):
+                self.set_font(self.font_fam, size=size)
+                self.set_text_color(30, 30, 30)
+                puno = f"{bold_prefix}{tekst}" if bold_prefix else tekst
+                puno = _prelomi(_ocisti(puno), 62)
+                if not self.use_ttf:
+                    puno = _transliterisi(puno)
+                self.set_x(self.l_margin + indent)
+                w = self.w - self.r_margin - (self.l_margin + indent)
+                self.multi_cell(w, 4.8, puno)
+
+        pdf = IzvestajPDF(use_ttf=bool(ttf_path))
+        pdf.alias_nb_pages()
+        if ttf_path:
+            try:
+                pdf.add_font("SrpskiPDF", "", ttf_path)
+                pdf.font_fam = "SrpskiPDF"
+            except Exception:
+                pdf.use_ttf = False
+                pdf.font_fam = "Helvetica"
+
         pdf.add_page()
-        pdf.set_font("Helvetica", size=9)
-        for l in linije:
-            bezb = _transliterisi(_prelomi_duge_reci(l))
-            pdf.multi_cell(0, 5, bezb)
+
+        # Glavno zaglavlje dokumenta
+        pdf.set_fill_color(27, 94, 32)
+        pdf.set_text_color(255, 255, 255)
+        pdf.set_font(pdf.font_fam, size=14)
+        gl_naslov = "KOMPLETAN IZVEŠTAJ ANALIZE ZDRAVLJA"
+        gl_pod = "Laboratorijska procena (LIS), preporuke ishrane, 7-dnevni jelovnik, bilje i uputstva"
+        if not pdf.use_ttf:
+            gl_naslov = _transliterisi(gl_naslov)
+            gl_pod = _transliterisi(gl_pod)
+        pdf.cell(0, 10, f"  {gl_naslov}", fill=True, new_x="LMARGIN", new_y="NEXT")
+        pdf.set_font(pdf.font_fam, size=9)
+        pdf.cell(0, 6, f"  {gl_pod}", fill=True, new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(3)
+        pdf.set_text_color(25, 25, 25)
+
+        # 1. Osnovni podaci i profil korisnika
+        pdf.sekcija_naslov("1. Osnovni podaci i profil korisnika")
+        ime_c = _ocisti(ime_pacijenta) or "Nije navedeno"
+        datum_k = _ocisti(rezultat_analize.get("datum_kontrole", "-"))
+        datum_izv = datetime.now().strftime("%d.%m.%Y.")
+        antrop = []
+        if visina_cm:
+            antrop.append(f"Visina: {visina_cm} cm")
+        if tezina_kg:
+            antrop.append(f"Težina: {tezina_kg} kg")
+        antrop_txt = f" | {' | '.join(antrop)}" if antrop else ""
+        pdf.tekst_red(f"Ime i prezime: {ime_c} | Pol: {_ocisti(pol)} | Uzrast: {godine} god.{antrop_txt}")
+        pdf.tekst_red(f"Datum izrade izveštaja: {datum_izv} | Predloženi datum kontrolne analize: {datum_k}")
+        if _ocisti(simptomi):
+            pdf.tekst_red(f"Navedene tegobe / simptomi: {_ocisti(simptomi)}")
+        if _ocisti(lekovi):
+            pdf.tekst_red(f"Navedena terapija / lekovi: {_ocisti(lekovi)}")
+
+        # Upozorenja uz lekove ako postoje
+        upoz = rezultat_analize.get("upozorenja_lekovi") or []
+        if upoz:
+            pdf.ln(1)
+            for u in upoz:
+                pdf.tekst_red(_ocisti(u), size=8.8, indent=3.0, bold_prefix="Upozorenje uz terapiju: ")
+
+        # 2. Sažetak i zaključak analize
+        pdf.sekcija_naslov("2. Sažetak i zaključak analize")
+        ai_txt = str(rezultat_analize.get("ai_tumacenje", "") or "")
+        if ai_txt.strip():
+            for l_raw in ai_txt.splitlines():
+                c = _ocisti(l_raw)
+                if c:
+                    pdf.tekst_red(c)
+        else:
+            pdf.tekst_red("Analiza je izvršena na osnovu unetih podataka.")
+
+        # Zdravstveni indeksi
+        indeksi = rezultat_analize.get("indeksi") or []
+        if isinstance(indeksi, list) and indeksi:
+            pdf.ln(1.5)
+            pdf.tekst_red("Zdravstveni i klinički indeksi:", size=9.2, bold_prefix="• ")
+            for ind in indeksi:
+                if isinstance(ind, dict):
+                    pdf.tekst_red(
+                        f"{_ocisti(ind.get('Indeks'))}: {_ocisti(ind.get('Vrednost'))} ({_ocisti(ind.get('Status'))})",
+                        size=8.8,
+                        indent=4.0,
+                        bold_prefix="- ",
+                    )
+
+        # 3. Pregled analiziranih parametara i kvalitativni urin
+        svi_rez = rezultat_analize.get("svi_rezultati") or []
+        if svi_rez:
+            pdf.sekcija_naslov("3. Pregled laboratorijskih parametara (LIS)")
+            for r in svi_rez:
+                pdf.tekst_red(
+                    f"{_ocisti(r.get('parametar'))}: {r.get('vrednost')} {_ocisti(r.get('jedinica'))} "
+                    f"| Ref: {_ocisti(r.get('referentni_opseg'))} | Status: {_ocisti(r.get('status'))}",
+                    size=8.6,
+                    indent=2.0,
+                    bold_prefix="• ",
+                )
+
+        if isinstance(kvalitativni_urin, dict) and kvalitativni_urin:
+            pdf.ln(1)
+            pdf.tekst_red("Kvalitativni parametri urina:", size=9.0, indent=2.0, bold_prefix="• ")
+            for k_u, v_u in kvalitativni_urin.items():
+                pdf.tekst_red(f"{_ocisti(k_u)}: {_ocisti(v_u)}", size=8.6, indent=5.0, bold_prefix="- ")
+
+        # 4. Detaljno tumačenje odstupanja
+        det_tum = rezultat_analize.get("detaljna_tumacenja") or []
+        if det_tum:
+            pdf.sekcija_naslov("4. Detaljno tumačenje odstupanja")
+            for dt in det_tum:
+                pdf.tekst_red(
+                    f"{_ocisti(dt.get('parametar'))} — Rezultat: {dt.get('vrednost')} {_ocisti(dt.get('jedinica'))} "
+                    f"(Ref: {_ocisti(dt.get('referentni_opseg'))}) | {_ocisti(dt.get('smer'))}",
+                    size=9.0,
+                    indent=1.5,
+                    bold_prefix="▪ ",
+                )
+                if dt.get("znacenje_smera"):
+                    pdf.tekst_red(_ocisti(dt.get("znacenje_smera")), size=8.6, indent=4.5, bold_prefix="Značenje: ")
+                if dt.get("uzroci"):
+                    pdf.tekst_red(_ocisti(dt.get("uzroci")), size=8.6, indent=4.5, bold_prefix="Mogući uzroci: ")
+                if dt.get("resavanje"):
+                    pdf.tekst_red(_ocisti(dt.get("resavanje")), size=8.6, indent=4.5, bold_prefix="Preporuka za praćenje: ")
+                pdf.ln(1)
+
+        # 5. Ishrana i zdravstveni saveti
+        ishrana = rezultat_analize.get("ishrana") or []
+        if ishrana:
+            pdf.sekcija_naslov("5. Ishrana i zdravstveni saveti")
+            for sav in ishrana:
+                pdf.tekst_red(_ocisti(sav), size=8.8, indent=2.0, bold_prefix="• ")
+
+        # 6. 7-dnevni jelovnik i spisak za kupovinu
+        jelovnik = rezultat_analize.get("jelovnik_7_dana") or rezultat_analize.get("jelovnik")
+        if isinstance(jelovnik, dict):
+            pdf.sekcija_naslov("6. 7-dnevni jelovnik i spisak za kupovinu")
+            if jelovnik.get("naslov"):
+                pdf.tekst_red(_ocisti(jelovnik.get("naslov")), size=9.0, indent=1.5, bold_prefix="Plan: ")
+            for dan_row in (jelovnik.get("dani") or []):
+                if isinstance(dan_row, (list, tuple)) and len(dan_row) >= 4:
+                    pdf.tekst_red(
+                        f"Doručak: {_ocisti(dan_row[1])} | Ručak: {_ocisti(dan_row[2])} | Večera: {_ocisti(dan_row[3])}",
+                        size=8.6,
+                        indent=2.5,
+                        bold_prefix=f"{_ocisti(dan_row[0])}: ",
+                    )
+            kupovina = jelovnik.get("lista_kupovina") or []
+            if kupovina:
+                pdf.ln(1.5)
+                pdf.tekst_red("Spisak namirnica za kupovinu:", size=9.0, indent=1.5, bold_prefix="• ")
+                for k_stavka in kupovina:
+                    pdf.tekst_red(_ocisti(k_stavka), size=8.6, indent=4.5, bold_prefix="- ")
+
+        # 7. Lekovito bilje, recepti i prirodna podrška
+        recepti = rezultat_analize.get("recepti_bilje") or []
+        alternativa = rezultat_analize.get("alternativa") or []
+        preporuceni_smbk = rezultat_analize.get("preporuceni_smbk") or []
+        paket_kura = rezultat_analize.get("paket_kura")
+
+        if recepti or alternativa or preporuceni_smbk or paket_kura:
+            pdf.sekcija_naslov("7. Lekovito bilje, recepti i prirodna podrška")
+            for rec in recepti:
+                pdf.tekst_red(_ocisti(rec), size=8.7, indent=2.0, bold_prefix="Recept: ")
+            for alt in alternativa:
+                pdf.tekst_red(_ocisti(alt), size=8.7, indent=2.0, bold_prefix="Bilje: ")
+            for prod in preporuceni_smbk:
+                if isinstance(prod, dict):
+                    pdf.tekst_red(
+                        f"{_ocisti(prod.get('naziv'))} ({_ocisti(prod.get('cena'))}) — {_ocisti(prod.get('indikacija'))}. "
+                        f"Primena: {_ocisti(prod.get('upotreba'))}",
+                        size=8.6,
+                        indent=2.0,
+                        bold_prefix="Preparat: ",
+                    )
+            if isinstance(paket_kura, dict):
+                pdf.tekst_red(
+                    f"{_ocisti(paket_kura.get('naziv'))} | Sastav: {_ocisti(paket_kura.get('sastav'))} "
+                    f"| Promo kod: {_ocisti(paket_kura.get('promo_kod'))}",
+                    size=8.6,
+                    indent=2.0,
+                    bold_prefix="Kombinovana kura: ",
+                )
+
+        # 8. Uputstva za korisnika i napomena o bezbednoj primeni
+        pdf.sekcija_naslov("8. Uputstva za korisnika i važne napomene")
+        uputstva_korisniku = [
+            "Ovaj izveštaj je informativno-edukativne prirode i predstavlja podršku razumevanju laboratorijskih nalaza i zdravih životnih navika; ne zamenjuje pregled, dijagnozu i terapiju lekara.",
+            "Uvek pokažite laboratorijski nalaz i ovaj izveštaj izabranom lekaru, naročito ako imate izražene simptome, hronična stanja ili odstupanja u više parametara.",
+            "Ne menjajte i ne prekidajte propisanu terapiju na svoju ruku; pre uvođenja biljnih čajeva, tinktura ili suplemenata proverite eventualne interakcije sa lekovima koje već pijete.",
+            f"Pratite preporučene navike u ishrani i hidraciji tokom narednog perioda i obavite kontrolnu analizu oko predloženog datuma ({datum_k}) ili ranije ukoliko tegobe pojačaju.",
+        ]
+        for idx_u, u_txt in enumerate(uputstva_korisniku, start=1):
+            pdf.tekst_red(u_txt, size=8.7, indent=2.0, bold_prefix=f"{idx_u}. ")
+
         raw = pdf.output()
         pdf_bytes = bytes(raw) if isinstance(raw, (bytes, bytearray)) else str(raw).encode("latin-1", "replace")
         if pdf_bytes.startswith(b"%PDF-"):
@@ -1651,30 +1785,33 @@ def generisi_pdf_izvestaj(
     except Exception:
         pass
 
-    # Pokusaj 3: minimalni validan PDF ako bilo šta drugo zakaže
-    safe_lines = [_transliterisi(_prelomi_duge_reci(l, 50)).replace("(", "[").replace(")", "]") for l in linije[:80]]
-    text_ops = ["BT", "/F1 9 Tf", "40 780 Td", "12 TL"]
-    for idx_l, sl in enumerate(safe_lines):
-        if idx_l == 0:
-            text_ops.append(f"({sl}) Tj")
-        else:
-            text_ops.append(f"T* ({sl}) Tj")
-    text_ops.append("ET")
-    stream_data = "\n".join(text_ops).encode("latin-1", "replace")
-    obj1 = b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
-    obj2 = b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
-    obj3 = b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n"
-    obj4 = b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
-    obj5 = f"5 0 obj\n<< /Length {len(stream_data)} >>\nstream\n".encode("latin-1") + stream_data + b"\nendstream\nendobj\n"
-    header = b"%PDF-1.4\n"
-    offsets = []
-    cur = len(header)
-    for o in [obj1, obj2, obj3, obj4, obj5]:
-        offsets.append(cur)
+    # Siguran fallback na validan minimalni %PDF-1.4 dokument ako fpdf2 iz bilo kog razloga ne uspe
+    fallback_lines = [
+        "KOMPLETAN IZVESTAJ ANALIZE ZDRAVLJA",
+        f"Ime i prezime: {_transliterisi(_ocisti(ime_pacijenta) or 'Nije navedeno')}",
+        f"Pol: {_transliterisi(_ocisti(pol))} | Godine: {godine}",
+        f"Datum kontrole: {_transliterisi(_ocisti(rezultat_analize.get('datum_kontrole', '-')))}",
+        _transliterisi(_ocisti(rezultat_analize.get("ai_tumacenje", ""))),
+        "Uputstvo: Izvestaj je informativan i ne zamenjuje savet lekara.",
+    ]
+    safe_l = [_prelomi(x, 52).replace("(", "[").replace(")", "]") for x in fallback_lines if x]
+    ops = ["BT", "/F1 9 Tf", "40 780 Td", "13 TL"]
+    for i_l, s_l in enumerate(safe_l):
+        ops.append(f"({s_l}) Tj" if i_l == 0 else f"T* ({s_l}) Tj")
+    ops.append("ET")
+    st_bytes = "\n".join(ops).encode("latin-1", "replace")
+    o1 = b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+    o2 = b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+    o3 = b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n"
+    o4 = b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
+    o5 = f"5 0 obj\n<< /Length {len(st_bytes)} >>\nstream\n".encode("latin-1") + st_bytes + b"\nendstream\nendobj\n"
+    hdr = b"%PDF-1.4\n"
+    offs = []
+    cur = len(hdr)
+    for o in [o1, o2, o3, o4, o5]:
+        offs.append(cur)
         cur += len(o)
-    xref_pos = cur
-    xref = [f"xref\n0 6\n0000000000 65535 f \n".encode("latin-1")]
-    for off in offsets:
-        xref.append(f"{off:010d} 00000 n \n".encode("latin-1"))
-    trailer = f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("latin-1")
-    return header + b"".join([obj1, obj2, obj3, obj4, obj5]) + b"".join(xref) + trailer
+    xref_p = cur
+    xref = [b"xref\n0 6\n0000000000 65535 f \n"] + [f"{off:010d} 00000 n \n".encode("latin-1") for off in offs]
+    trl = f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref_p}\n%%EOF\n".encode("latin-1")
+    return hdr + b"".join([o1, o2, o3, o4, o5]) + b"".join(xref) + trl
