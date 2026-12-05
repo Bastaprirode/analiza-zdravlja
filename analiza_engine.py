@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from difflib import SequenceMatcher
 from typing import Dict, Any, List, Tuple, Optional
 
-from tumacenja_parametara import dohvati_detaljno_tumacenje
+from tumacenja_parametara import TUMACENJA_PARAMETARA, dohvati_detaljno_tumacenje
 from lis_referentne_baze import (
     LIS_PARAMETRI_REF,
     LIS_KVALITATIVNI_URIN,
